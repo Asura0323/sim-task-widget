@@ -224,6 +224,7 @@ namespace SimTaskWidget
                 foreach (SessionInfo session in sessions)
                     rows.Add(AutoRow(session));
                 if (queue != null) MergeReports(rows, sessions, queue.Reports, rules, nowMs);
+                AddComsolLogs(rows, sessions, snapshot.IdleGuis, nodes, rules, nowMs);
                 snapshot.Ok = true;
                 snapshot.LastOkAtMs = nowMs;
             }
@@ -249,6 +250,32 @@ namespace SimTaskWidget
                 else if (row.StatusKey == "queued") snapshot.Queued++;
             }
             return snapshot;
+        }
+
+        private static void AddComsolLogs(List<TaskRow> rows, List<SessionInfo> sessions, List<GuiInfo> idle,
+                                          IList<ProcNode> nodes, RuleSet rules, long nowMs)
+        {
+            ToolRule comsol = null;
+            foreach (ToolRule tool in rules.Tools)
+                if (tool.Id == "comsol") { comsol = tool; break; }
+            if (comsol == null) return;
+
+            List<TaskRow> logRows = ComsolLogs.Scan(ComsolLogs.DefaultRoot, comsol, nodes, nowMs, rules.StaleAfterMs);
+            foreach (TaskRow row in logRows)
+            {
+                if (row.Pids.Count == 0) continue;
+                int pid = row.Pids[0];
+                bool duplicate = false;
+                foreach (SessionInfo session in sessions)
+                    if (session.Born.ContainsKey(pid)) { duplicate = true; break; }
+                if (duplicate) continue;
+                foreach (TaskRow existing in rows)
+                    if (existing.Pids.Contains(pid)) { duplicate = true; break; }
+                if (duplicate) continue;
+                rows.Add(row);
+                for (int i = idle.Count - 1; i >= 0; i--)
+                    if (idle[i].Pid == pid) idle.RemoveAt(i);
+            }
         }
 
         private static TaskRow AutoRow(SessionInfo session)

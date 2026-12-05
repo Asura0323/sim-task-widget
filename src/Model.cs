@@ -48,6 +48,7 @@ namespace SimTaskWidget
         public long LastSeenMs;
         public int Completed = -1;
         public int Total = -1;
+        public int Percent = -1;
         public string Unit;
         public string Source;       // auto | report | both
         public List<int> Pids = new List<int>();

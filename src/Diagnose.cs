@@ -49,6 +49,7 @@ namespace SimTaskWidget
             AppendSoftware(text);
             AppendRules(text, rules);
             AppendQueue(text, config);
+            AppendComsolLogs(text);
 
             text.AppendLine("== 进程采样（" + seconds + " 秒）==");
             text.AppendLine("说明：请让 CST / HFSS / FEKO 处于求解状态时运行本诊断；下面记录运行期间新出现的进程。");
@@ -275,6 +276,31 @@ namespace SimTaskWidget
                         text.AppendLine("  " + Path.GetFileName(files[i]));
                 }
                 else text.AppendLine("（目录不存在）");
+            }
+            catch (Exception ex) { text.AppendLine("读取失败：" + ex.Message); }
+            text.AppendLine();
+        }
+
+        private static void AppendComsolLogs(StringBuilder text)
+        {
+            text.AppendLine("== COMSOL 求解日志 ==");
+            string root = ComsolLogs.DefaultRoot;
+            text.AppendLine("目录：" + root);
+            try
+            {
+                if (!Directory.Exists(root)) { text.AppendLine("（目录不存在）"); return; }
+                List<FileInfo> files = new List<FileInfo>();
+                foreach (string versionDir in Directory.GetDirectories(root, "v*"))
+                {
+                    string sessions = Path.Combine(versionDir, "sessions");
+                    if (!Directory.Exists(sessions)) continue;
+                    foreach (string file in Directory.GetFiles(sessions, "solverlog_*.log"))
+                        files.Add(new FileInfo(file));
+                }
+                files.Sort(delegate(FileInfo a, FileInfo b) { return b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc); });
+                for (int i = 0; i < files.Count && i < 10; i++)
+                    text.AppendLine("  " + files[i].Name + " | " + files[i].Length + " B | " + files[i].LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"));
+                if (files.Count == 0) text.AppendLine("（没有 solverlog 文件）");
             }
             catch (Exception ex) { text.AppendLine("读取失败：" + ex.Message); }
             text.AppendLine();

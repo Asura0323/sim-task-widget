@@ -21,6 +21,7 @@ namespace SimTaskWidget
                 ActiveGui(log);
                 HfssGuiProject(log);
                 ComsolGrouping(log);
+                ComsolLogTest(log);
                 ShippedRules(log);
                 VersionMapping(log);
                 ProjectClues(log);
@@ -198,7 +199,46 @@ namespace SimTaskWidget
             GroupResult gui = Grouping.Build(guiRunner, RuleSet.Defaults(), _now);
             Expect(gui.Sessions.Count == 1 && gui.IdleGuis.Count == 0,
                 "带 -inputfile 的 comsol.exe 应算求解而不是空闲界面");
-            log.WriteLine("PASS COMSOL：comsolbatch MPI 归并、GUI 命令行求解、版本/工程");
+
+            ToolRule comsol = RuleSet.Defaults().Tools[3];
+            ProcNode v60 = P(330, 0, "comsol.exe", 900,
+                @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe", null);
+            Expect(Grouping.ResolveVersion(comsol, new ProcNode[] { v60 }) == "6.0",
+                "COMSOL60 路径应映射为 6.0");
+            log.WriteLine("PASS COMSOL：comsolbatch MPI 归并、GUI 命令行求解、6.0 版本/工程");
+        }
+
+        private static void ComsolLogTest(TextWriter log)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "simwidget-comsol-" + Guid.NewGuid().ToString("N"));
+            string sessions = Path.Combine(root, "v60", "sessions");
+            Directory.CreateDirectory(sessions);
+            try
+            {
+                string file = Path.Combine(sessions, "solverlog_2026-12-05_090000_1234.log");
+                File.WriteAllText(file, "Model: D:\\comsol\\waveguide.mph\r\nCurrent Progress: 37 %\r\n");
+                DateTime nowUtc = DateTime.UtcNow;
+                File.SetCreationTimeUtc(file, nowUtc.AddSeconds(-80));
+                File.SetLastWriteTimeUtc(file, nowUtc);
+
+                ToolRule comsol = RuleSet.Defaults().Tools[3];
+                ProcNode node = P(1234, 0, "comsol.exe", 900,
+                    @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe", null);
+                List<TaskRow> rows = ComsolLogs.Scan(root, comsol, new ProcNode[] { node }, Collector.NowMs, 15000);
+                Expect(rows.Count == 1, "COMSOL 求解日志应生成 1 行");
+                Expect(rows[0].Percent == 37, "COMSOL 进度应为 37%，实际 " + rows[0].Percent);
+                Expect(rows[0].Project == "waveguide.mph", "COMSOL 日志中的工程应为 waveguide.mph");
+                Expect(rows[0].Version == "6.0", "COMSOL 日志行版本应为 6.0");
+
+                File.SetLastWriteTimeUtc(file, nowUtc.AddMinutes(-5));
+                rows = ComsolLogs.Scan(root, comsol, new ProcNode[] { node }, Collector.NowMs, 15000);
+                Expect(rows.Count == 0, "停止更新的 COMSOL 日志不应再算求解");
+                log.WriteLine("PASS COMSOL 日志：进度、工程、版本、过期判定");
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch (Exception) { }
+            }
         }
 
         private static void ShippedRules(TextWriter log)

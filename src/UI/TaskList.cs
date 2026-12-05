@@ -274,7 +274,9 @@ namespace SimTaskWidget.UI
             string sub = row.GroupText;
             if (String.IsNullOrEmpty(sub)) sub = row.Detail;
             if (String.IsNullOrEmpty(sub)) sub = row.Source == "report" ? "任务回报" : "";
-            if (row.Completed >= 0 && row.Total > 0)
+            if (row.Percent >= 0)
+                sub += " · " + row.Percent + "%";
+            else if (row.Completed >= 0 && row.Total > 0)
                 sub += " · " + row.Completed + "/" + row.Total + (String.IsNullOrEmpty(row.Unit) ? "" : row.Unit);
             if (row.Source == "report" || row.LastSeenMs == 0)
                 sub += " · 更新 " + Age(row.UpdatedMs);

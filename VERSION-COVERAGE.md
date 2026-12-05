@@ -62,15 +62,16 @@ Notes:
 
 | Versions | Status | Evidence |
 |---|---|---|
-| 5.x / 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
+| 6.0 | **Verified** (GUI/version) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP session at 125% DPI. A 30 s capture during a solve saw only the `comsol.exe` process — the solve stays in-process. |
+| 5.x / other 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
 
-Pending field verification on a COMSOL machine (31 is available):
+Pending field verification on the 31 machine:
 
-- whether an interactive Desktop solve spawns a separate solver process (and its name) or solves inside `comsol.exe` / `comsolmphserver.exe`;
+- whether an interactive Desktop solve spawns a separate solver process (and its name) or solves inside `comsol.exe` / `comsolmphserver.exe` — the first 30 s capture only saw `comsol.exe`;
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
 - whether the command line contains the `.mph` path in each mode.
 
-A diagnostic while COMSOL is solving is enough to finalise the rule.
+COMSOL also writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log`; the tool now treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. Still pending: confirm the real log directory/content on 31 (the first UI capture did not include it), and the `comsolbatch -np` / `mpiexec` trees.
 
 ## Verified behaviours
 
@@ -91,7 +92,7 @@ A diagnostic while COMSOL is solving is enough to finalise the rule.
 
 ## Still pending
 
-1. **COMSOL live GUI/solver** — one diagnostic on a COMSOL machine.
+1. **COMSOL solve state** — GUI is verified; need a capture while COMSOL is actually computing, plus `%USERPROFILE%\.comsol\v60\sessions` listing to decide between process child and solver-log detection.
 2. **Other CST versions** — 2018–2022/2025 solver process names; rule family is likely sufficient, but no live evidence.
 3. **Other HFSS versions** — 2020/2021/2023/2024 solver runs.
 4. **Offline run and RDP reconnect** on the target servers.

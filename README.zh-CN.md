@@ -67,6 +67,8 @@ exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\report
 | FEKO | `cadfeko.exe`、`editfeko.exe` | `feko.exe`、`feko_*.exe`（如 `feko_mkl.csv.impi.exe`）、`prefeko.exe`、`optfeko.exe`、`adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cfx` 路径，或 `--run-from-gui` 前的模型名 |
 | COMSOL | `comsol.exe` | `comsolbatch.exe`、`comsolclusterbatch.exe`，或带 `-inputfile` / `-batch` / `-np` 的 `comsol.exe` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | 完整 `.mph` 路径 |
 
+COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没有子 worker。这种情况下工具会额外看 `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`：日志在最近仍在写 = 求解中，`Current Progress: N %` = 进度，日志里的模型路径 = 工程名。可用环境变量 `SIMTASKWIDGET_COMSOL_LOGS` 覆盖日志根目录。
+
 - 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
 - 同名工程并发按“启动器 PID + 启动时间”分别保留。
 - 一组结束不影响另一组。
@@ -139,7 +141,8 @@ build.cmd
 - **CST**：2024 的 GUI/求解链现场实测（Design Environment → modeler → Solver_HF_TD）；其他版本基于安装清单，标待实测。
 - 跨用户进程可能读不到命令行/路径，降级为组 PID/版本未知。
 - 悬浮窗为不透明窗口：部分远程/虚拟桌面会丢弃运行期置顶标记，改为创建期置顶 + 每 0.5 秒重申。
-- 不解析求解器日志；排队/进度依赖任务回报。
+- **COMSOL**：6.0 GUI/版本已在 31（Windows 10、RDP、125% DPI）实测；batch/MPI 规则基于文档。GUI 求解留在 `comsol.exe` 时通过 solver log 识别。
+- CST/HFSS/FEKO 的求解日志不解析；排队/进度依赖任务回报（COMSOL 仅用 solver log 做运行/进度信号）。
 - 展开高度按当前屏幕工作区封顶，任务多时滚动，不会超出屏幕。
 - 界面目前为中文。
 

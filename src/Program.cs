@@ -75,6 +75,7 @@ namespace SimTaskWidget
                 {
                     output.WriteLine("[" + row.Status + "] " + row.Tool + " " + row.Version + " | " +
                         (String.IsNullOrEmpty(row.Title) ? row.Project : row.Title) + " | " + row.GroupText +
+                        (row.Percent >= 0 ? " | " + row.Percent + "%" : "") +
                         (row.Stale ? " | 回报过期" : ""));
                 }
                 foreach (GuiInfo gui in snapshot.IdleGuis)
