@@ -71,7 +71,7 @@ Pending field verification on the 31 machine:
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
 - whether the command line contains the `.mph` path in each mode.
 
-COMSOL also writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log`; the tool now treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. Still pending: confirm the real log directory/content on 31 (the first UI capture did not include it), and the `comsolbatch -np` / `mpiexec` trees.
+COMSOL also writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log`; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On the 31 machine no solver log was produced during a solve, so a conservative sustained-CPU fallback was added (`comsolCpuPercent` / `comsolCpuSamples`, labelled “计算中”). Still pending: confirm the real log directory/content or tune the CPU threshold on 31, and verify the `comsolbatch -np` / `mpiexec` trees.
 
 ## Verified behaviours
 

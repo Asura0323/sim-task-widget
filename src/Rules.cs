@@ -120,6 +120,8 @@ namespace SimTaskWidget
         public int IdleIntervalMs = 5000;
         public int HighLoadIntervalMs = 7000;
         public int HighLoadCpuPercent = 95;
+        public int ComsolCpuPercent = 20;
+        public int ComsolCpuSamples = 2;
         public int StaleAfterMs = 15000;
         public int ReportStaleMinutes = 5;
         public int FinishedKeepMinutes = 30;
@@ -173,6 +175,8 @@ namespace SimTaskWidget
             set.IdleIntervalMs = Clamp(J.Int(root, "idleIntervalMs", set.IdleIntervalMs), 1000, 60000);
             set.HighLoadIntervalMs = Clamp(J.Int(root, "highLoadIntervalMs", set.HighLoadIntervalMs), 1000, 60000);
             set.HighLoadCpuPercent = Clamp(J.Int(root, "highLoadCpuPercent", set.HighLoadCpuPercent), 50, 100);
+            set.ComsolCpuPercent = Clamp(J.Int(root, "comsolCpuPercent", set.ComsolCpuPercent), 5, 100);
+            set.ComsolCpuSamples = Clamp(J.Int(root, "comsolCpuSamples", set.ComsolCpuSamples), 2, 10);
             set.StaleAfterMs = Clamp(J.Int(root, "staleAfterMs", set.StaleAfterMs), 5000, 120000);
             set.ReportStaleMinutes = Clamp(J.Int(root, "reportStaleMinutes", set.ReportStaleMinutes), 1, 1440);
             set.FinishedKeepMinutes = Clamp(J.Int(root, "finishedKeepMinutes", set.FinishedKeepMinutes), 0, 10080);

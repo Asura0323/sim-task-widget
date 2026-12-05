@@ -22,6 +22,7 @@ namespace SimTaskWidget
                 HfssGuiProject(log);
                 ComsolGrouping(log);
                 ComsolLogTest(log);
+                ComsolCpuTest(log);
                 ShippedRules(log);
                 VersionMapping(log);
                 ProjectClues(log);
@@ -239,6 +240,30 @@ namespace SimTaskWidget
             {
                 try { Directory.Delete(root, true); } catch (Exception) { }
             }
+        }
+
+        private static void ComsolCpuTest(TextWriter log)
+        {
+            ToolRule comsol = RuleSet.Defaults().Tools[3];
+            ComsolCpuTracker tracker = new ComsolCpuTracker();
+            ProcNode node = P(700, 0, "comsol.exe", 1000,
+                @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe", null);
+            node.CpuMs = 10000;
+            List<ComsolCpuHit> hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 1000);
+            Expect(hits.Count == 0, "COMSOL CPU 首个样本不应直接判定求解");
+
+            node.CpuMs += 4000L * Environment.ProcessorCount;
+            hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 5000);
+            Expect(hits.Count == 0, "COMSOL CPU 单样本高占用不应直接判定求解");
+
+            node.CpuMs += 4000L * Environment.ProcessorCount;
+            hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 9000);
+            Expect(hits.Count == 1, "COMSOL CPU 连续两个高占用样本应判定计算中");
+
+            node.CpuMs += 0;
+            hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 13000);
+            Expect(hits.Count == 0, "COMSOL CPU 回落后应取消计算中");
+            log.WriteLine("PASS COMSOL CPU：连续高占用判定与回落");
         }
 
         private static void ShippedRules(TextWriter log)
