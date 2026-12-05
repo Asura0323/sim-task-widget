@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "scanIntervalMs": 3500,
+  "staleAfterMs": 15000,
+  "reportStaleMinutes": 5,
+  "finishedKeepMinutes": 30,
+  "tools": [
+    {
+      "id": "hfss",
+      "label": "HFSS",
+      "guis": ["ansysedt.exe"],
+      "workers": ["hf3d.exe"],
+      "launchers": ["mpiexec.exe", "mpirun.exe"],
+      "engines": ["hfsscomengine.exe"],
+      "projectExtensions": [".aedt"],
+      "versions": [
+        {
+          "source": "path",
+          "pattern": "(?i)\\\\v(2\\d\\d)\\\\",
+          "map": {
+            "211": "2021 R1", "212": "2021 R2",
+            "221": "2022 R1", "222": "2022 R2",
+            "231": "2023 R1", "232": "2023 R2",
+            "241": "2024 R1", "242": "2024 R2",
+            "251": "2025 R1", "252": "2025 R2",
+            "261": "2026 R1", "262": "2026 R2"
+          }
+        },
+        { "source": "path", "pattern": "(?i)AnsysEM(\\d{2})\\.(\\d)", "format": "{1}.{2}" },
+        { "source": "path", "pattern": "(?i)HFSS(\\d{2})\\.(\\d)", "format": "{1}.{2}" },
+        { "source": "file", "pattern": "^(\\d{4})\\.(\\d+)\\.", "format": "{1} R{2}" }
+      ]
+    },
+    {
+      "id": "cst",
+      "label": "CST",
+      "guis": ["cst design environment_amd64.exe", "cst design environment.exe", "modeler_amd64.exe"],
+      "workers": [
+        "solver_hf_td_amd64.exe",
+        "solver_hf_tet_fd_amd64.exe",
+        "solver_hf_hex_fd_amd64.exe",
+        "solver_hf_tlm_amd64.exe",
+        "solver_hf_int_fd_amd64.exe",
+        "esolver_amd64.exe"
+      ],
+      "workerPatterns": ["^solver_(hf|lf|eqs|se|sj|sh|temp|pp)_.*_amd64\\.exe$"],
+      "launchers": ["mpiexec.exe", "mpirun.exe", "mpiexec.hydra.exe"],
+      "engines": [],
+      "projectExtensions": [".cst"],
+      "versions": [
+        { "source": "path", "pattern": "(?i)CST(?:\\s+STUDIO\\s+SUITE|\\s+DESIGN\\s+ENVIRONMENT)\\s+(20\\d\\d)", "format": "{1}" },
+        { "source": "file", "pattern": "^(20\\d\\d)\\.", "format": "{1}" }
+      ]
+    },
+    {
+      "id": "feko",
+      "label": "FEKO",
+      "guis": ["cadfeko.exe", "editfeko.exe"],
+      "workers": ["feko.exe", "prefeko.exe", "optfeko.exe", "adaptfeko.exe", "cadfeko_batch.exe"],
+      "workerPatterns": ["^feko_(?!launcher|update).*\\.exe$"],
+      "launchers": ["runfeko.exe", "mpiexec.exe", "mpirun.exe", "mpiexec.hydra.exe"],
+      "engines": [],
+      "projectExtensions": [".cfx"],
+      "projectAltRegex": "(?i)(?:^|\\s)(?<p>[A-Za-z0-9_.\\-]+)\\s+--run-from-gui",
+      "versions": [
+        { "source": "path", "pattern": "(?i)Altair\\\\(20\\d\\d(?:\\.\\d+)?)", "format": "{1}" },
+        { "source": "path", "pattern": "(?i)FEKO[^\\\\/]*?(20\\d\\d(?:\\.\\d+)?)", "format": "{1}" },
+        { "source": "file", "pattern": "^(20\\d\\d(?:\\.\\d+)?)", "format": "{1}" }
+      ]
+    }
+  ]
+}

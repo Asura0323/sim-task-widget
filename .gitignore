@@ -1,0 +1,22 @@
+# Build output
+dist/
+bin/
+obj/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Local state and reports (never commit user data)
+reports/
+diagnostics/
+*.log
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# Test temp
+TestResults/

@@ -1,0 +1,15 @@
+{
+  "id": "run-20261205-example",
+  "title": "Coupler sweep",
+  "device": "local",
+  "status": "running",
+  "updated": "2026-12-05T07:00:00+08:00",
+  "content": "adaptive pass 2",
+  "completed": 2,
+  "total": 5,
+  "unit": "freq",
+  "tool": "HFSS",
+  "step": "adaptive",
+  "project": "Coupler.aedt",
+  "run": { "pid": 23364, "born": 1796400000000 }
+}

@@ -1,0 +1,150 @@
+# SimTaskWidget（仿真任务悬浮窗）
+
+Windows 仿真服务器上的**离线、只读**桌面悬浮窗：自动发现本机 CST Studio Suite / Ansys HFSS / Altair FEKO 的求解进程，并读取可选的任务回报 JSON（排队、进度、结果）。可拖动、可置顶、可收进托盘，断网可用，普通用户即可运行。
+
+![展开态](docs/screenshot-expanded.png)
+
+![紧凑态](docs/screenshot-compact.png)
+
+> 截图为 `--demo` 演示数据，不含真实工程。
+
+## 为什么做这个
+
+Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（Ansys RSM、CST Job Control Center）管提交，不管已经用 GUI 跑起来的求解；通用进程监视器没有求解器语义。
+
+这个工具做三件事：
+
+1. **进程适配**：认识三款软件的 GUI、启动器、引擎和工作进程。
+2. **分组**：按最近的 MPI 启动器 + 启动时间归组，一个 MPI 作业一行，同名并发各自保留。
+3. **回报合并**：任务回报通过明确的运行标识（`run.pid`）挂到已发现的求解组上。
+
+## 功能
+
+- 紧凑态“求解 N · 排队 M”，单击展开。
+- 展开后显示：软件、版本、工程名或组 PID、状态、运行时长、最近采样、进度。
+- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID 和“已开 X 天 Y 小时”，便于发现跑完忘关的界面。
+- 拖动、置顶开关、托盘恢复、滚动、DPI 缩放、RDP 会话事件重申置顶。
+- 只读：WMI 进程查询（Toolhelp 回退），不干预求解器。
+- 任务回报可选：排队、进度、结果、过期提示、完成保留期。
+- 单 exe、.NET Framework 4.x；不联网、不需要管理员、不装驱动、不依赖 Python。
+- 进程名/版本规则在 `rules/identify.json`，加版本不用重编译。
+
+## 运行要求
+
+| 项目 | 要求 |
+|---|---|
+| 系统 | Windows 10 / 11；Windows Server 2012 R2 及以上（已在 Windows 10 1803/1909/22H2、Server 2016/2019 现场运行） |
+| 运行时 | .NET Framework 4.x（Win10/11、Server 2016+ 自带） |
+| 权限 | 普通用户，`asInvoker`；不需要管理员/驱动/服务 |
+| 依赖 | 无 |
+
+## 快速开始
+
+1. 把整个 `SimTaskWidget` 文件夹复制到目标机（例如 `D:\tools\SimTaskWidget`）。
+2. 双击 `SimTaskWidget.exe`（或 `start-widget.cmd`）。
+3. 紧凑态显示“求解 N · 排队 M”，单击展开；拖动标题移动，图钉切换置顶，`⌄` 收起，托盘恢复。
+4. 多开软件时，每个未求解的 GUI 单独一行，显示工程名和已开时长。
+
+首次运行会创建：
+
+```
+reports\                              可选的任务回报目录
+%APPDATA%\SimTaskWidget\config.xml    窗口位置/展开状态/置顶
+```
+
+exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`。
+
+## 识别规则
+
+后台每 3.5 秒做一次只读进程采样，规则在 `rules/identify.json`：
+
+| 软件 | GUI | 求解进程 | MPI/启动器 | 工程线索 |
+|---|---|---|---|---|
+| HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`，引擎 `hfsscomengine.exe` | 完整 `.aedt` 路径 |
+| CST | `CST DESIGN ENVIRONMENT_AMD64.exe`、`modeler_AMD64.exe` | `Solver_HF_TD_AMD64.exe`、`Solver_HF_Tet_FD_AMD64.exe`、`Solver_HF_Hex_FD_AMD64.exe`、`Solver_HF_TLM_AMD64.exe`、`esolver_AMD64.exe` 等 `Solver_*_AMD64.exe` 族 | `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cst` 路径 |
+| FEKO | `cadfeko.exe`、`editfeko.exe` | `feko.exe`、`feko_*.exe`（如 `feko_mkl.csv.impi.exe`）、`prefeko.exe`、`optfeko.exe`、`adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cfx` 路径，或 `--run-from-gui` 前的模型名 |
+
+- 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
+- 同名工程并发按“启动器 PID + 启动时间”分别保留。
+- 一组结束不影响另一组。
+- 只开界面：每个 GUI 一行，显示工程、PID、已开时长；正在求解的 GUI 由任务行代表，不重复。
+- 采样失败：保留上一帧任务，头部显示“采集异常”。
+
+> 跨用户/跨会话的进程可能读不到命令行和路径；此时仍按进程树分组，显示组 PID 和“版本未知”，不会漏掉任务。
+
+## 任务回报（可选）
+
+把 JSON 放进 `reports\`。格式：
+
+```json
+{
+  "id": "run-20261205-01",
+  "title": "耦合器扫频",
+  "device": "本机",
+  "status": "running",
+  "updated": "2026-12-05T07:00:00+08:00",
+  "content": "自适应第 2 轮",
+  "completed": 2,
+  "total": 5,
+  "unit": "频点",
+  "tool": "HFSS",
+  "step": "自适应",
+  "project": "Coupler.aedt",
+  "run": { "pid": 23364, "born": 1796400000000 }
+}
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` / `title` / `device` / `content` | 是 | 标识与展示文本 |
+| `status` | 是 | `queued` / `running` / `postprocessing` / `blocked` / `failed` / `done` / `cancelled` |
+| `updated` | 是 | 带时区 ISO-8601（`+08:00` 或 `Z`） |
+| `completed` / `total` | 否 | 成对出现，`0 ≤ completed ≤ total` |
+| `tool` / `unit` / `step` / `project` | 否 | 展示信息 |
+| `run.pid` | 否 | 关联组内任一 PID（启动器/引擎/GUI/worker） |
+| `run.born` | 否 | 该 PID 的 UTC 毫秒启动时间，排除 PID 复用 |
+
+命中后同一任务只显示一行：进程提供运行时长/采样，回报提供排队/进度/结果。未命中回报单独显示；完成/失败/取消默认保留 30 分钟。
+
+## 诊断
+
+- 托盘菜单“生成采集诊断…”：采样 8 秒，写 `diagnostics\inspect-*.txt`。
+- `SimTaskWidget.exe --inspect 30`（或 `collect-diagnose.cmd`）：采样 30 秒。
+- `--check`：打印一次识别结果，不显示窗口。
+- `--demo`：假数据演示界面。
+
+诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组、回报目录清单。不含工程内容、结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
+
+## 构建
+
+系统自带 .NET Framework 编译器即可，离线、无 NuGet：
+
+```
+build.cmd
+```
+
+产物在 `dist\SimTaskWidget`。同时生成 `SimTaskWidgetTests.exe`，运行输出 PASS/FAIL。
+
+## 现场状态与限制
+
+- **HFSS**：2026 R1、2022 R1 的 GUI/版本、多开已在现场验证；MPI 分组由回归和开发期双机实测覆盖。
+- **FEKO**：2021.1 求解链现场实测（`cadfeko → runfeko → mpiexec → pmi_proxy → 8× feko_mkl.csv.impi.exe`）；FEKO 2025 GUI 已实测；其他版本基于安装清单，标待实测。
+- **CST**：进程名来自厂商安装清单/公开文档，尚未捕捉到真实 GUI/求解进程，标待实测。
+- 跨用户进程可能读不到命令行/路径，降级为组 PID/版本未知。
+- 悬浮窗为不透明窗口：部分远程/虚拟桌面会丢弃运行期置顶标记，改为创建期置顶 + 每 0.5 秒重申。
+- 不解析求解器日志；排队/进度依赖任务回报。
+- 界面目前为中文。
+
+完整覆盖情况见 [VERSION-COVERAGE.md](VERSION-COVERAGE.md)。
+
+## 安全
+
+只读进程元数据 + 可选 JSON；不联网、不干预求解器、不装驱动、不提权。安全问题请走 GitHub Security Advisories，见 [SECURITY.md](SECURITY.md)。
+
+## 贡献
+
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。最有用的贡献是**未覆盖版本的现场诊断**和实际进程名。
+
+## 许可
+
+[MIT](LICENSE)

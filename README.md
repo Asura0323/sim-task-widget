@@ -1,0 +1,194 @@
+# SimTaskWidget
+
+A read-only desktop floating window that shows local **CST Studio Suite**, **Ansys HFSS** and **Altair FEKO** simulation tasks on Windows. It watches the process tree, groups MPI launches into single tasks, and merges optional JSON task reports for queue state and progress.
+
+Designed for offline simulation servers where solvers are started by hand from the GUI, there is no cluster scheduler, and nobody wants to install Python, Java or a web service on the machine.
+
+![Expanded widget](docs/screenshot-expanded.png)
+
+![Compact widget](docs/screenshot-compact.png)
+
+> Screenshots use demo data (`SimTaskWidget.exe --demo`); no real projects are shown.
+
+## Why
+
+HPC schedulers (Slurm, PBS, LSF) know about jobs they launched, not about a solver someone started from a desktop shortcut. Vendor queue managers (Ansys RSM, CST Job Control Center) manage submissions but do not inventory already-running local sessions. Generic process monitors show hundreds of processes with no solver semantics.
+
+This tool fills that gap with three pieces:
+
+1. **Process adapters** for CST / HFSS / FEKO that know their GUI, launcher, engine and worker process names.
+2. **Grouping** by the nearest MPI launcher + creation time, so one MPI job is one row while same-project concurrent runs stay separate.
+3. **Report merge** so queue/progress/results from an existing JSON report can attach to the discovered solver session via an explicit run id.
+
+## Features
+
+- Compact mode: `求解 N · 排队 M` (running / queued counters); click to expand.
+- Expanded list: software, version, project or group PID, status, runtime, last sample, progress.
+- One row per idle GUI with project name, GUI PID and **how long the GUI has been open** — useful for finding windows left open after a run.
+- Draggable, topmost toggle, tray restore, scrolling, 100–200% DPI, RDP session re-assert.
+- Read-only: WMI process query with a Toolhelp fallback; no solver interaction.
+- Optional task reports: queue, progress, results, stale detection.
+- Single `.exe`; .NET Framework 4.x only; no network, no admin, no driver, no Python.
+- Process/version rules live in `rules/identify.json`; adding a version does not require recompiling.
+
+## Requirements
+
+| Item | Requirement |
+|---|---|
+| OS | Windows 10 / 11; Windows Server 2012 R2 or later (field-tested on Windows 10 1803/1909/22H2, Server 2016 and Server 2019) |
+| Runtime | .NET Framework 4.x (bundled with Windows 10/11 and Server 2016+; 4.5.2+ on Server 2012 R2) |
+| Privileges | Normal user, `asInvoker`. No admin, no driver, no service |
+| Dependencies | None |
+
+## Quick start
+
+1. Copy the `SimTaskWidget` folder to the target machine, for example `D:\tools\SimTaskWidget`.
+2. Double-click `SimTaskWidget.exe` (or `start-widget.cmd`).
+3. The compact bar shows running/queued counts. Click it to expand.
+4. Drag the header to move; the pin toggles topmost; `⌄` collapses; the tray icon restores the window.
+
+On first run it creates:
+
+```
+reports\                              optional JSON task reports
+%APPDATA%\SimTaskWidget\config.xml    position, expanded state, topmost
+```
+
+If the executable directory is not writable, the reports directory falls back to `%LOCALAPPDATA%\SimTaskWidget\reports`.
+
+## How tasks are discovered
+
+The scanner samples the process tree every 3.5 seconds.
+
+| Software | GUI processes | Solver processes | MPI / launcher | Project clue |
+|---|---|---|---|---|
+| HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`, engine `hfsscomengine.exe` | absolute `.aedt` path on the command line |
+| CST | `CST DESIGN ENVIRONMENT_AMD64.exe`, `modeler_AMD64.exe` | `Solver_HF_TD_AMD64.exe`, `Solver_HF_Tet_FD_AMD64.exe`, `Solver_HF_Hex_FD_AMD64.exe`, `Solver_HF_TLM_AMD64.exe`, `esolver_AMD64.exe`, and the `Solver_*_AMD64.exe` family | `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cst` path |
+| FEKO | `cadfeko.exe`, `editfeko.exe` | `feko.exe`, `feko_*.exe` (e.g. `feko_mkl.csv.impi.exe`), `prefeko.exe`, `optfeko.exe`, `adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cfx` path, or the model name before `--run-from-gui` |
+
+Grouping rules:
+
+- One MPI job = one row (nearest `mpiexec`/`mpirun` + its creation time). A serial solve = the worker itself.
+- Same project name in two concurrent launches stays two rows (leader PID + creation time).
+- When one group exits, the other keeps updating.
+- GUI only, no solver: one row **per GUI process** with project, GUI PID, uptime and "无求解" (no solve). The GUI that owns an active solve is represented by the task row and not repeated.
+- If process sampling fails, the last rows stay visible and the header shows a sampling error.
+
+> Command lines and executable paths of processes owned by another user may be unavailable. Those rows still appear with the group PID and an unknown version.
+
+## Task reports (optional)
+
+Drop JSON files into `reports\` (or use the tray menu). The format matches the report convention this tool was extracted from:
+
+```json
+{
+  "id": "run-20261205-01",
+  "title": "Coupler sweep",
+  "device": "local",
+  "status": "running",
+  "updated": "2026-12-05T07:00:00+08:00",
+  "content": "adaptive pass 2",
+  "completed": 2,
+  "total": 5,
+  "unit": "freq",
+  "tool": "HFSS",
+  "step": "adaptive",
+  "project": "Coupler.aedt",
+  "run": { "pid": 23364, "born": 1796400000000 }
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id`, `title`, `device`, `content` | yes | identity and display text |
+| `status` | yes | `queued` / `running` / `postprocessing` / `blocked` / `failed` / `done` / `cancelled` |
+| `updated` | yes | ISO-8601 with timezone (`+08:00` or `Z`) |
+| `completed` / `total` | no | progress counters, both together, `0 ≤ completed ≤ total` |
+| `tool`, `unit`, `step`, `project` | no | display metadata |
+| `run.pid` | no | link to a discovered run: any PID in the group (launcher / engine / GUI / worker) |
+| `run.born` | no | that PID's creation time in UTC milliseconds, to reject PID reuse |
+
+A matched report and process group render as one row: process data supplies runtime/sampling, report data supplies queue/progress/result. Unmatched reports render on their own. `done`/`failed`/`cancelled` reports are kept for 30 minutes (`finishedKeepMinutes`).
+
+## Recognition rules
+
+`rules/identify.json` has one entry per tool:
+
+- `guis`, `workers`, `launchers`, `engines` — lowercase process names.
+- `workerPatterns` — regexes for families such as `Solver_*_AMD64.exe` and `feko_*.exe`.
+- `projectExtensions` — extract an absolute project path from the command line.
+- `projectAltRegex` — optional second pattern with a named group `p` (used by FEKO for `--run-from-gui`).
+- `versions` — map install path or file version to a display version; `source` is `path` or `file`, `format` may use `{1}`, `{2}`.
+
+Adding a new solver build is a JSON edit and a restart. A malformed rules file falls back to built-in defaults.
+
+See [VERSION-COVERAGE.md](VERSION-COVERAGE.md) for what has actually been observed in the field versus what is based on vendor install manifests.
+
+## Diagnostics
+
+- Tray menu **Generate diagnostic…** — samples for 8 seconds and writes `diagnostics\inspect-*.txt`.
+- `SimTaskWidget.exe --inspect 30` (or `collect-diagnose.cmd`) — same, 30 seconds.
+- `SimTaskWidget.exe --check` — print the current recognition result once, no window.
+- `SimTaskWidget.exe --demo` — show the UI with fake data.
+
+The diagnostic contains OS/runtime/DPI/RDP state, installed CST/FEKO/Ansys/Altair registry entries, the active rules, a process snapshot with command lines and file versions, discovered groups, and the report directory listing. It contains no project data, solver results or credentials.
+
+## Build
+
+No NuGet, no network, no Visual Studio required — the in-box .NET Framework compiler is enough:
+
+```
+build.cmd
+```
+
+Output: `dist\SimTaskWidget` (`SimTaskWidget.exe`, `rules\identify.json`, docs, launchers). The same build produces `SimTaskWidgetTests.exe`; run it for a PASS/FAIL regression report.
+
+Source layout:
+
+```
+src/
+  Program.cs        entry point, --check/--inspect/--selftest/--demo
+  App.cs            tray menu, UI timer, collector lifecycle
+  Scanner.cs        read-only process snapshot (WMI, Toolhelp fallback)
+  Rules.cs          identify.json + built-in defaults
+  Grouping.cs       process tree -> solver groups and idle GUIs
+  QueueSource.cs    task report parsing/validation
+  Collector.cs      sampling thread + merge + immutable snapshot
+  Diagnose.cs       environment/process inventory
+  SelfTest.cs       deterministic regression tests
+  UI/               widget window and task list
+rules/identify.json
+tests/              test entry point and process-tree fixture builder
+```
+
+## Field status and limitations
+
+- **HFSS**: GUI/version and multiple simultaneous GUIs verified on Windows 10 and Server 2016/2019. MPI grouping is covered by regression tests and was validated on live two-machine HFSS runs during development.
+- **FEKO**: 2021.1 solve verified in the field — `cadfeko → runfeko → mpiexec → pmi_proxy → 8× feko_mkl.csv.impi.exe`. Other versions are based on install manifests and are marked pending.
+- **CST**: process names come from vendor install manifests and public documentation; a live CST GUI/solver has not been captured yet. The `Solver_*_AMD64.exe` family is covered by a regex.
+- Cross-user processes may hide command lines and paths; the tool degrades to group PID / unknown version instead of dropping the task.
+- The widget window is opaque: some remote/virtual desktops drop topmost flags at runtime, so the window is topmost at creation and re-asserts every 0.5 s instead of using per-pixel transparency.
+- Solver logs are not parsed; queue/progress/results come from task reports.
+- UI labels are currently Chinese; the code uses UTF-8 strings and a `label` field per tool for localisation.
+
+## Security
+
+Read-only process metadata and optional JSON files. No network requests, no solver interaction, no drivers, no elevation. The diagnostic file contains installed software and process metadata only.
+
+Report security issues via GitHub Security Advisories; see [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The most useful contribution is a field diagnostic from a solver version that is not covered, plus the process names observed.
+
+## Acknowledgements
+
+- UI layout and interaction ideas inspired by [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) (MIT-style license).
+- HFSS process-tree grouping was developed and validated together with the author's earlier local simulation dashboard work.
+- CST and FEKO process names were cross-checked against vendor install manifests and public documentation.
+
+CST Studio Suite, Ansys HFSS and Altair FEKO are trademarks of Dassault Systèmes, Ansys, Inc. and Altair Engineering, respectively. This project is not affiliated with or endorsed by any of them.
+
+## License
+
+[MIT](LICENSE)

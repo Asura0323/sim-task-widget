@@ -1,0 +1,29 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Run regression tests
+        shell: pwsh
+        run: ./dist/SimTaskWidget/SimTaskWidgetTests.exe
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimTaskWidget
+          path: dist/SimTaskWidget
