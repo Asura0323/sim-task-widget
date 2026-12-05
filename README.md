@@ -1,5 +1,8 @@
 # SimTaskWidget
 
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%20Server%202016%2B-lightgrey)
+
 A read-only desktop floating window that shows local **CST Studio Suite**, **Ansys HFSS** and **Altair FEKO** simulation tasks on Windows. It watches the process tree, groups MPI launches into single tasks, and merges optional JSON task reports for queue state and progress.
 
 Designed for offline simulation servers where solvers are started by hand from the GUI, there is no cluster scheduler, and nobody wants to install Python, Java or a web service on the machine.
@@ -180,6 +183,15 @@ Report security issues via GitHub Security Advisories; see [SECURITY.md](SECURIT
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The most useful contribution is a field diagnostic from a solver version that is not covered, plus the process names observed.
+
+## Related work
+
+- [MoleQueue](https://github.com/OpenChemistry/molequeue) — tray-resident queue manager for local and remote schedulers; manages submitted jobs, not running GUI sessions.
+- [hfss-monitor](https://github.com/123justinchen/hfss-monitor) — single-file Python watcher that attaches to AEDT and emails when a solve ends; HFSS only, no desktop UI.
+- [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) — desktop/taskbar widget for system metrics; the UI shell, not solver semantics.
+- Ansys RSM and CST Job Control Center — vendor queue/job managers; not open source and not a local observer.
+
+SimTaskWidget focuses on the missing combination: several solver vendors, local process-tree semantics, optional report merge, and a single offline executable.
 
 ## Acknowledgements
 
