@@ -21,6 +21,7 @@ namespace SimTaskWidget
                 ActiveGui(log);
                 HfssGuiProject(log);
                 ComsolGrouping(log);
+                ShippedRules(log);
                 VersionMapping(log);
                 ProjectClues(log);
                 ReportParsing(log);
@@ -198,6 +199,23 @@ namespace SimTaskWidget
             Expect(gui.Sessions.Count == 1 && gui.IdleGuis.Count == 0,
                 "带 -inputfile 的 comsol.exe 应算求解而不是空闲界面");
             log.WriteLine("PASS COMSOL：comsolbatch MPI 归并、GUI 命令行求解、版本/工程");
+        }
+
+        private static void ShippedRules(TextWriter log)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rules", "identify.json");
+            Expect(File.Exists(path), "发布包应带 rules/identify.json");
+            RuleSet rules = RuleSet.Load(path);
+            Expect(rules.Tools.Count == 4, "发布规则应包含 4 款软件，实际 " + rules.Tools.Count);
+            string batch = @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsolbatch.exe";
+            List<ProcNode> nodes = new List<ProcNode>();
+            nodes.Add(P(1, 0, "mpiexec.exe", 100, null, null));
+            nodes.Add(P(2, 1, "comsolbatch.exe", 200, batch,
+                "\"" + batch + "\" -inputfile \"D:\\comsol\\shipped.mph\" -np 2"));
+            GroupResult result = Grouping.Build(nodes, rules, _now);
+            Expect(result.Sessions.Count == 1 && result.Sessions[0].Project == "shipped.mph",
+                "发布的 identify.json 应能识别 COMSOL batch");
+            log.WriteLine("PASS 发布规则：identify.json 四款软件、COMSOL 规则可用");
         }
 
         private static void IdleGui(TextWriter log)
