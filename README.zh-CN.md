@@ -2,11 +2,11 @@
 
 Windows 仿真服务器上的**离线、只读**桌面悬浮窗：自动发现本机 CST Studio Suite / Ansys HFSS / Altair FEKO 的求解进程，并读取可选的任务回报 JSON（排队、进度、结果）。可拖动、可置顶、可收进托盘，断网可用，普通用户即可运行。
 
-![展开态](docs/screenshot-expanded.png)
+![演示](docs/demo.gif)
 
-![紧凑态](docs/screenshot-compact.png)
+> 9 秒演示，使用 `SimTaskWidget.exe --demo` 假数据：紧凑计数、展开、每个空闲 GUI 一行并显示已开时长、拖动。
 
-> 截图为 `--demo` 演示数据，不含真实工程。
+静态截图：[展开态](docs/screenshot-expanded.png) · [紧凑态](docs/screenshot-compact.png)
 
 ## 为什么做这个
 

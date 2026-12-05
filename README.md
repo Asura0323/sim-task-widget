@@ -8,11 +8,11 @@ A read-only desktop floating window that shows local **CST Studio Suite**, **Ans
 
 Designed for offline simulation servers where solvers are started by hand from the GUI, there is no cluster scheduler, and nobody wants to install Python, Java or a web service on the machine.
 
-![Expanded widget](docs/screenshot-expanded.png)
+![Demo](docs/demo.gif)
 
-![Compact widget](docs/screenshot-compact.png)
+> 9-second demo recorded with `SimTaskWidget.exe --demo` (fake task data). It shows the compact counters, expansion, one row per idle GUI with uptime, and dragging.
 
-> Screenshots use demo data (`SimTaskWidget.exe --demo`); no real projects are shown.
+Static screenshots: [expanded](docs/screenshot-expanded.png) · [compact](docs/screenshot-compact.png)
 
 ## Why
 
