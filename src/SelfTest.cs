@@ -206,7 +206,19 @@ namespace SimTaskWidget
                 @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe", null);
             Expect(Grouping.ResolveVersion(comsol, new ProcNode[] { v60 }) == "6.0",
                 "COMSOL60 路径应映射为 6.0");
-            log.WriteLine("PASS COMSOL：comsolbatch MPI 归并、GUI 命令行求解、6.0 版本/工程");
+
+            string clusterBatch = @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsolclusterbatch.exe";
+            List<ProcNode> cluster = new List<ProcNode>();
+            cluster.Add(P(400, 1, "mpiexec.exe", 1000, null, null));
+            for (int i = 0; i < 2; i++)
+                cluster.Add(P(401 + i, 400, "comsolclusterbatch.exe", 2000 + i, clusterBatch,
+                    "\"" + clusterBatch + "\" -inputfile \"D:\\comsol\\cluster.mph\" -outputfile \"D:\\comsol\\out.mph\""));
+            GroupResult mpi = Grouping.Build(cluster, RuleSet.Defaults(), _now);
+            Expect(mpi.Sessions.Count == 1 && mpi.Sessions[0].Workers.Count == 2,
+                "COMSOL cluster MPI 应归并为 1 组 2 个 worker");
+            Expect(mpi.Sessions[0].Project == "cluster.mph", "COMSOL cluster MPI 工程应为 cluster.mph");
+
+            log.WriteLine("PASS COMSOL：comsolbatch/clusterbatch MPI 归并、GUI 命令行求解、6.0 版本/工程");
         }
 
         private static void ComsolLogTest(TextWriter log)
