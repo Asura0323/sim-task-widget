@@ -62,7 +62,7 @@ Notes:
 
 | Versions | Status | Evidence |
 |---|---|---|
-| 6.0 | **Verified** (GUI + in-process solve) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP at 125% DPI. A 30 s capture during a solve saw only `comsol.exe` (no child); no `solverlog_*.log` was produced. The CPU fallback showed the solve as “计算中” during the run. |
+| 6.0 | **Verified** (GUI + in-process solve) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP at 125% DPI. A 30 s capture during a solve saw only `comsol.exe` (no child); no `solverlog_*.log` was produced. The CPU fallback showed “计算中”, took the project name from the COMSOL window title (`V40V2_thermal.mph`), and returned to an idle “已打开” row when the solve finished. |
 | 5.x / other 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
 
 Pending field verification on the 31 machine:
