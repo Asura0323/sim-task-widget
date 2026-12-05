@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Add COMSOL adapter: `comsolbatch.exe` / `comsolclusterbatch.exe` workers, `comsol.exe` GUI, and command-line classification for GUI-side solves.
-- Detect COMSOL GUI solves that stay inside `comsol.exe` via `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log` (mtime + `Current Progress`), with a conservative sustained-CPU fallback when logs are disabled.
+- Detect COMSOL GUI solves that stay inside `comsol.exe` via `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log` (mtime + `Current Progress`), with a conservative sustained-CPU fallback when logs are disabled. Field check on 31: CPU fallback showed the solve as “计算中”; no solver log was produced.
 - Fix CST GUI attribution: `modeler_AMD64.exe` is a helper, not a top-level GUI; solver groups now point at the Design Environment.
 - Fall back to the GUI project name when an HFSS worker command line only contains a temporary `.pjt` path.
 - Update field coverage with CST 2024, HFSS 2022 R1 solver, and FEKO 2021.1 multi-worker evidence.

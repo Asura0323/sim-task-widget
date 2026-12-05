@@ -62,7 +62,7 @@ Notes:
 
 | Versions | Status | Evidence |
 |---|---|---|
-| 6.0 | **Verified** (GUI/version) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP session at 125% DPI. A 30 s capture during a solve saw only the `comsol.exe` process — the solve stays in-process. |
+| 6.0 | **Verified** (GUI + in-process solve) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP at 125% DPI. A 30 s capture during a solve saw only `comsol.exe` (no child); no `solverlog_*.log` was produced. The CPU fallback showed the solve as “计算中” during the run. |
 | 5.x / other 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
 
 Pending field verification on the 31 machine:
@@ -71,7 +71,7 @@ Pending field verification on the 31 machine:
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
 - whether the command line contains the `.mph` path in each mode.
 
-COMSOL also writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log`; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On the 31 machine no solver log was produced during a solve, so a conservative sustained-CPU fallback was added (`comsolCpuPercent` / `comsolCpuSamples`, labelled “计算中”). Still pending: confirm the real log directory/content or tune the CPU threshold on 31, and verify the `comsolbatch -np` / `mpiexec` trees.
+COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log` on some configurations; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On 31 a normal-project solve produced no solver log, so the conservative sustained-CPU fallback is the active path there (`comsolCpuPercent` / `comsolCpuSamples`, labelled “计算中”). Still pending: tune the threshold on other COMSOL machines, and verify the `comsolbatch -np` / `mpiexec` trees.
 
 ## Verified behaviours
 
