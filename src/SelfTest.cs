@@ -25,6 +25,7 @@ namespace SimTaskWidget
                 ComsolCpuTest(log);
                 CandidateSelection(log);
                 CpuCountTest(log);
+                WorkerPatternRule(log);
                 ShippedRules(log);
                 VersionMapping(log);
                 ProjectClues(log);
@@ -319,6 +320,22 @@ namespace SimTaskWidget
             Expect(snapshot.Cpu == 1, "COMSOL CPU 行应单独计入“计算”");
             Expect(snapshot.Running == 0, "COMSOL CPU 行不应计入“求解”");
             log.WriteLine("PASS 计数口径：计算中单独计数，不计入求解");
+        }
+
+        private static void WorkerPatternRule(TextWriter log)
+        {
+            string path = Path.Combine(Path.GetTempPath(), "simwidget-rules-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                File.WriteAllText(path,
+                    "{\"tools\":[{\"id\":\"x\",\"label\":\"X\",\"guis\":[\"xgui.exe\"],\"workers\":[]," +
+                    "\"workerPatterns\":[\"^x_.*\\\\.exe$\"],\"projectExtensions\":[\".x\"],\"versions\":[]}]}");
+                RuleSet rules = RuleSet.Load(path);
+                Expect(rules.Tools.Count == 1, "仅配 workerPatterns 的工具不应被丢弃");
+                Expect(rules.Tools[0].IsWorker("x_solver.exe"), "workerPatterns 应能匹配 worker");
+                log.WriteLine("PASS 规则：workerPatterns-only 工具保留");
+            }
+            finally { try { File.Delete(path); } catch (Exception) { } }
         }
 
         private static void ShippedRules(TextWriter log)
