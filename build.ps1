@@ -8,7 +8,8 @@ if (-not (Test-Path $csc)) {
 if (-not (Test-Path $csc)) { throw 'csc.exe from .NET Framework 4.x not found' }
 
 $outDir = Join-Path $root 'dist\SimTaskWidget'
-if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir | Out-Null }
+if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+New-Item -ItemType Directory -Path $outDir | Out-Null
 
 $src = @(Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach-Object { $_.FullName })
 $refs = @(
@@ -42,7 +43,11 @@ foreach ($f in $files) {
         Copy-Item $from $to -Force
     }
 }
-Get-ChildItem $root -Filter *.md -File | Copy-Item -Destination $outDir -Force
+$docFiles = @('README.md', 'README.zh-CN.md', 'VERSION-COVERAGE.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE')
+foreach ($doc in $docFiles) {
+    $from = Join-Path $root $doc
+    if (Test-Path $from) { Copy-Item $from $outDir -Force }
+}
 Get-ChildItem $root -Filter *.json -File | Copy-Item -Destination $outDir -Force
 $docs = Join-Path $root 'docs'
 if (Test-Path $docs) {

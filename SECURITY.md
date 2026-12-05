@@ -4,12 +4,13 @@
 
 SimTaskWidget is a local, read-only observer:
 
-- It enumerates process metadata through WMI (`Win32_Process`) with a Toolhelp fallback.
+- It enumerates process metadata through a Toolhelp snapshot, and uses WMI (`Win32_Process`) only to fill command lines/paths for candidate solver/GUI processes.
 - It reads optional JSON files from the `reports` directory.
-- It writes only its own configuration (`%APPDATA%\SimTaskWidget\config.xml`) and diagnostic files (`diagnostics\`).
+- For COMSOL it may read `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log` (mtime and progress line) when a GUI solve stays in-process.
+- It writes only its own configuration (`%APPDATA%\SimTaskWidget\config.xml`), diagnostic files (`diagnostics\`), and the `reports\` directory. If the user enables “开机自启动”, it writes one HKCU Run value.
 - It makes no network requests, installs no driver/service, and runs `asInvoker`.
 
-The diagnostic file contains installed software registry entries and a process snapshot (names, PIDs, paths, command lines, file versions). It does not contain project contents, solver results or credentials. Review it before sharing publicly.
+The diagnostic file contains installed software registry entries and a process snapshot (names, PIDs, paths, command lines, file versions), plus host name, user name and IP addresses. It does not contain project file contents, solver results or credentials. Review it before sharing publicly.
 
 ## Reporting a vulnerability
 

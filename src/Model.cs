@@ -75,6 +75,7 @@ namespace SimTaskWidget
         public List<GuiInfo> IdleGuis = new List<GuiInfo>();
         public int Running;
         public int Queued;
+        public int Cpu;
         public string QueueError;
         public int Seq;
         public string RulesSource;

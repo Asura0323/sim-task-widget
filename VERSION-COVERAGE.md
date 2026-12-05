@@ -65,13 +65,13 @@ Notes:
 | 6.0 | **Verified** (GUI + in-process solve) | 31: `comsol.exe` at `D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe`, file version 6.0.0.318; RDP at 125% DPI. A 30 s capture during a solve saw only `comsol.exe` (no child); no `solverlog_*.log` was produced. The CPU fallback showed “计算中”, took the project name from the COMSOL window title (`V40V2_thermal.mph`), and returned to an idle “已打开” row when the solve finished. |
 | 5.x / other 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
 
-Pending field verification on the 31 machine:
+Remaining COMSOL field checks:
 
-- whether an interactive Desktop solve spawns a separate solver process (and its name) or solves inside `comsol.exe` / `comsolmphserver.exe` — the first 30 s capture only saw `comsol.exe`;
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
-- whether the command line contains the `.mph` path in each mode.
+- whether the command line contains the `.mph` path in each mode;
+- CPU threshold calibration on other machines (the 31 run is verified).
 
-COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log` on some configurations; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On 31 a normal-project solve produced no solver log, so the conservative sustained-CPU fallback is the active path there (`comsolCpuPercent` / `comsolCpuSamples`, labelled “计算中”). Still pending: tune the threshold on other COMSOL machines, and verify the `comsolbatch -np` / `mpiexec` trees.
+COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log` on some configurations; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On 31 a normal-project solve produced no solver log, so the sustained-CPU fallback is the active path there (`comsolCpuPercent` default 10%, `comsolCpuSamples`, `comsolCpuColdSamples`, labelled “计算中”). Still pending: tune the threshold on other COMSOL machines, and verify the `comsolbatch -np` / `mpiexec` trees.
 
 ## Verified behaviours
 
@@ -92,7 +92,7 @@ COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solve
 
 ## Still pending
 
-1. **COMSOL solve state** — GUI is verified; need a capture while COMSOL is actually computing, plus `%USERPROFILE%\.comsol\v60\sessions` listing to decide between process child and solver-log detection.
+1. **COMSOL batch/MPI** — GUI in-process solve is verified on 31; still need `comsolbatch -np` / `mpiexec -n N comsolclusterbatch` process trees.
 2. **Other CST versions** — 2018–2022/2025 solver process names; rule family is likely sufficient, but no live evidence.
 3. **Other HFSS versions** — 2020/2021/2023/2024 solver runs.
 4. **Offline run and RDP reconnect** on the target servers.

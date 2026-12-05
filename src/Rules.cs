@@ -120,8 +120,9 @@ namespace SimTaskWidget
         public int IdleIntervalMs = 5000;
         public int HighLoadIntervalMs = 7000;
         public int HighLoadCpuPercent = 95;
-        public int ComsolCpuPercent = 20;
+        public int ComsolCpuPercent = 10;
         public int ComsolCpuSamples = 2;
+        public int ComsolCpuColdSamples = 3;
         public int StaleAfterMs = 15000;
         public int ReportStaleMinutes = 5;
         public int FinishedKeepMinutes = 30;
@@ -177,6 +178,7 @@ namespace SimTaskWidget
             set.HighLoadCpuPercent = Clamp(J.Int(root, "highLoadCpuPercent", set.HighLoadCpuPercent), 50, 100);
             set.ComsolCpuPercent = Clamp(J.Int(root, "comsolCpuPercent", set.ComsolCpuPercent), 5, 100);
             set.ComsolCpuSamples = Clamp(J.Int(root, "comsolCpuSamples", set.ComsolCpuSamples), 2, 10);
+            set.ComsolCpuColdSamples = Clamp(J.Int(root, "comsolCpuColdSamples", set.ComsolCpuColdSamples), 2, 10);
             set.StaleAfterMs = Clamp(J.Int(root, "staleAfterMs", set.StaleAfterMs), 5000, 120000);
             set.ReportStaleMinutes = Clamp(J.Int(root, "reportStaleMinutes", set.ReportStaleMinutes), 1, 1440);
             set.FinishedKeepMinutes = Clamp(J.Int(root, "finishedKeepMinutes", set.FinishedKeepMinutes), 0, 10080);
@@ -257,7 +259,7 @@ namespace SimTaskWidget
                     try { t.WorkerCommandRe = new Regex(t.WorkerCommandRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
                     catch (ArgumentException) { t.WorkerCommandRe = null; }
                 }
-                if (t.Workers.Length > 0) set.Tools.Add(t);
+                if (t.Workers.Length > 0 || t.WorkerPatterns.Length > 0) set.Tools.Add(t);
             }
             return set;
         }
@@ -398,9 +400,9 @@ namespace SimTaskWidget
             ToolRule t = new ToolRule();
             t.Id = "comsol";
             t.Label = "COMSOL";
-            t.Guis = new string[] { "comsol.exe" };
+            t.Guis = new string[] { "comsol.exe", "comsolmphserver.exe" };
             t.Workers = new string[] { "comsolbatch.exe", "comsolclusterbatch.exe" };
-            t.WorkerCommandRegex = @"(?i)(?:^|\s)(?:-inputfile|-batch|-study|-np|--mpi|-mode)\b";
+            t.WorkerCommandRegex = @"(?i)(?:^|\s)(?:-inputfile|-batchlog|-outputfile|-batch|batch)\b";
             t.WorkerCommandRe = new Regex(t.WorkerCommandRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             t.Launchers = new string[] { "mpiexec.exe", "mpirun.exe", "mpiexec.hydra.exe" };
             t.Engines = new string[0];

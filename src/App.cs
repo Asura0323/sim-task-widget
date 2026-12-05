@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using SimTaskWidget.UI;
@@ -101,10 +102,11 @@ namespace SimTaskWidget
             string text;
             if (snapshot == null) text = "仿真任务悬浮窗 · 启动中";
             else if (!snapshot.Ok) text = "仿真任务悬浮窗 · 采集异常";
-            else if (snapshot.Running == 0 && snapshot.Queued == 0 && idle == 0) text = "仿真任务悬浮窗 · 无求解";
+            else if (snapshot.Running == 0 && snapshot.Cpu == 0 && snapshot.Queued == 0 && idle == 0) text = "仿真任务悬浮窗 · 无求解";
             else
             {
                 text = "仿真任务悬浮窗 · 求解 " + snapshot.Running;
+                if (snapshot.Cpu > 0) text += " · 计算 " + snapshot.Cpu;
                 if (snapshot.Queued > 0) text += " · 排队 " + snapshot.Queued;
                 if (idle > 0) text += " · 空闲 " + idle;
             }
@@ -212,21 +214,29 @@ namespace SimTaskWidget
         private void RunDiagnose()
         {
             Cursor.Current = Cursors.WaitCursor;
-            string path = null;
-            try
+            ThreadPool.QueueUserWorkItem(delegate
             {
-                path = Diagnose.Write(_rules, _config, 8);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("采集诊断失败：" + ex.Message, "仿真任务悬浮窗", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            finally { Cursor.Current = Cursors.Default; }
-            if (!String.IsNullOrEmpty(path))
-            {
-                try { Process.Start("explorer.exe", "/select,\"" + path + "\""); }
+                string path = null;
+                string error = null;
+                try { path = Diagnose.Write(_rules, _config, 8); }
+                catch (Exception ex) { error = ex.Message; }
+
+                try
+                {
+                    _widget.BeginInvoke(new Action(delegate
+                    {
+                        Cursor.Current = Cursors.Default;
+                        if (!String.IsNullOrEmpty(error))
+                            MessageBox.Show("采集诊断失败：" + error, "仿真任务悬浮窗", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        else if (!String.IsNullOrEmpty(path))
+                        {
+                            try { Process.Start("explorer.exe", "/select,\"" + path + "\""); }
+                            catch (Exception) { }
+                        }
+                    }));
+                }
                 catch (Exception) { }
-            }
+            });
         }
 
         private void ExitApp()

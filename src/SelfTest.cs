@@ -23,6 +23,8 @@ namespace SimTaskWidget
                 ComsolGrouping(log);
                 ComsolLogTest(log);
                 ComsolCpuTest(log);
+                CandidateSelection(log);
+                CpuCountTest(log);
                 ShippedRules(log);
                 VersionMapping(log);
                 ProjectClues(log);
@@ -201,6 +203,13 @@ namespace SimTaskWidget
             Expect(gui.Sessions.Count == 1 && gui.IdleGuis.Count == 0,
                 "带 -inputfile 的 comsol.exe 应算求解而不是空闲界面");
 
+            List<ProcNode> guiNp = new List<ProcNode>();
+            guiNp.Add(P(321, 1, "comsol.exe", 900, @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsol.exe",
+                "\"comsol.exe\" -np 4"));
+            GroupResult np = Grouping.Build(guiNp, RuleSet.Defaults(), _now);
+            Expect(np.Sessions.Count == 0 && np.IdleGuis.Count == 1,
+                "comsol.exe -np 4 是桌面版限核，不应算求解");
+
             ToolRule comsol = RuleSet.Defaults().Tools[3];
             ProcNode v60 = P(330, 0, "comsol.exe", 900,
                 @"D:\Program Files\comsol6\COMSOL60\Multiphysics\bin\win64\comsol.exe", null);
@@ -274,8 +283,42 @@ namespace SimTaskWidget
 
             node.CpuMs += 0;
             hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 13000);
-            Expect(hits.Count == 0, "COMSOL CPU 回落后应取消计算中");
-            log.WriteLine("PASS COMSOL CPU：连续高占用判定与回落");
+            Expect(hits.Count == 1, "COMSOL CPU 单个低采样不应立即掉行");
+            hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 17000);
+            Expect(hits.Count == 1, "COMSOL CPU 两个低采样仍应保留防抖");
+            hits = tracker.Update(new ProcNode[] { node }, comsol, RuleSet.Defaults(), 21000);
+            Expect(hits.Count == 0, "COMSOL CPU 连续三个低采样后应取消计算中");
+            log.WriteLine("PASS COMSOL CPU：连续高占用判定、掉行防抖与回落");
+        }
+
+        private static void CandidateSelection(TextWriter log)
+        {
+            List<ProcNode> nodes = new List<ProcNode>();
+            for (int i = 0; i < 10; i++)
+                nodes.Add(P(100 + i, 1, "ansysedt.exe", 900 + i, @"C:\Program Files\AnsysEM\v221\Win64\ansysedt.exe", null));
+            for (int i = 0; i < 60; i++)
+                nodes.Add(P(200 + i, 1, "mpiexec.exe", 1000 + i, null, null));
+            for (int i = 0; i < 100; i++)
+                nodes.Add(P(400 + i, 999, "hf3d.exe", 2000 + i, @"C:\Program Files\AnsysEM\v221\Win64\hf3d.exe", null));
+
+            List<ProcNode> candidates = Scanner.SelectCandidates(nodes, RuleSet.Defaults());
+            Expect(candidates.Count == 71,
+                "候选应按 PID 去重、GUI 全留、worker 每组一个，实际 " + candidates.Count);
+            log.WriteLine("PASS 候选选择：重复工具/同名 worker 不再膨胀");
+        }
+
+        private static void CpuCountTest(TextWriter log)
+        {
+            ProcNode node = P(800, 1, "comsol.exe", 900,
+                @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsol.exe", null);
+            ComsolCpuHit hit = new ComsolCpuHit();
+            hit.Node = node;
+            hit.SinceMs = _now - 10000;
+            Snapshot snapshot = Collector.Compose(new ProcNode[] { node }, null, RuleSet.Defaults(), null,
+                _now, null, new ComsolCpuHit[] { hit });
+            Expect(snapshot.Cpu == 1, "COMSOL CPU 行应单独计入“计算”");
+            Expect(snapshot.Running == 0, "COMSOL CPU 行不应计入“求解”");
+            log.WriteLine("PASS 计数口径：计算中单独计数，不计入求解");
         }
 
         private static void ShippedRules(TextWriter log)
@@ -424,9 +467,11 @@ namespace SimTaskWidget
             Expect(snapshot.Queued == 1, "排队回报应计入排队数");
             Expect(FindRow(snapshot, "run:q1") != null, "排队回报应显示");
             Expect(FindRow(snapshot, "run:r9").Stale, "超时未更新的求解回报应标记过期");
+            Expect(FindRow(snapshot, "run:r9").StatusKey == "stale", "过期求解回报不应再算求解中");
+            Expect(snapshot.Running == 0, "过期求解回报不应计入求解数");
             Expect(FindRow(snapshot, "run:d1") == null, "超过保留期的完成回报应隐藏");
-            Expect(snapshot.Rows[0].StatusKey == "running" && snapshot.Rows[1].StatusKey == "queued",
-                "排序应为求解中、排队中");
+            Expect(snapshot.Rows[0].StatusKey == "queued" && snapshot.Rows[1].StatusKey == "stale",
+                "排序应为排队中、过期");
 
             Snapshot failed = Collector.Compose(null, "WMI 不可用", rules, queue, _now, snapshot);
             Expect(!failed.Ok, "采样失败应标记采集异常");

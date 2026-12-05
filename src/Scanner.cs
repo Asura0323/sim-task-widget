@@ -8,8 +8,10 @@ using System.Text;
 namespace SimTaskWidget
 {
     /// <summary>
-    /// Read-only process snapshot. WMI is the primary source (command lines and
-    /// executable paths); Toolhelp is a fallback for hosts where WMI is disabled.
+    /// Read-only process snapshot. Toolhelp is the primary source (cheap tree,
+    /// names, parents, creation times and CPU); WMI is used only to fill command
+    /// lines/paths for candidate processes, with a full WMI fallback if Toolhelp
+    /// itself fails.
     /// </summary>
     internal static class Scanner
     {
@@ -53,18 +55,50 @@ namespace SimTaskWidget
 
         public static List<ProcNode> SelectCandidates(IList<ProcNode> nodes, RuleSet rules)
         {
-            List<ProcNode> candidates = new List<ProcNode>();
-            if (nodes == null || rules == null) return candidates;
+            List<ProcNode> direct = new List<ProcNode>();
+            List<ProcNode> workers = new List<ProcNode>();
+            if (nodes == null || rules == null) return direct;
+
+            HashSet<int> directPids = new HashSet<int>();
+            HashSet<int> workerPids = new HashSet<int>();
             foreach (ToolRule tool in rules.Tools)
             {
                 foreach (ProcNode node in nodes)
                 {
-                    if (tool.IsGui(node.Name) || tool.IsWorker(node.Name) ||
-                        Contains(tool.Launchers, node.Name) || Contains(tool.Engines, node.Name))
-                        candidates.Add(node);
+                    bool isDirect = tool.IsGui(node.Name) ||
+                                    Contains(tool.Launchers, node.Name) || Contains(tool.Engines, node.Name);
+                    if (isDirect)
+                    {
+                        if (directPids.Add(node.Id)) direct.Add(node);
+                    }
+                    else if (tool.IsWorker(node.Name) && workerPids.Add(node.Id))
+                    {
+                        workers.Add(node);
+                    }
                 }
             }
-            return candidates;
+
+            // Small/medium trees: keep every worker so concurrent same-parent
+            // runs still get their own command line. Huge MPI jobs: one worker
+            // per (parent, name) is enough for the project/version clue.
+            if (direct.Count + workers.Count <= 80) return Concat(direct, workers);
+
+            HashSet<string> groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<ProcNode> selected = new List<ProcNode>(direct);
+            foreach (ProcNode node in workers)
+            {
+                string key = node.Parent + "|" + node.Name;
+                if (groups.Add(key)) selected.Add(node);
+            }
+            return selected;
+        }
+
+        private static List<ProcNode> Concat(List<ProcNode> a, List<ProcNode> b)
+        {
+            List<ProcNode> result = new List<ProcNode>(a.Count + b.Count);
+            result.AddRange(a);
+            result.AddRange(b);
+            return result;
         }
 
         private static bool Contains(string[] values, string name)

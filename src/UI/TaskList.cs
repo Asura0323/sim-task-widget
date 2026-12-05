@@ -373,6 +373,7 @@ namespace SimTaskWidget.UI
             switch (key)
             {
                 case "running": return Color.FromArgb(110, 214, 126);
+                case "cpu": return Color.FromArgb(255, 196, 92);
                 case "queued": return Color.FromArgb(108, 168, 255);
                 case "post": return Color.FromArgb(198, 160, 255);
                 case "blocked":
