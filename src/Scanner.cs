@@ -125,7 +125,7 @@ namespace SimTaskWidget
         private static List<ProcNode> ScanWmi()
         {
             List<ProcNode> nodes = new List<ProcNode>();
-            string query = "SELECT Name,ProcessId,ParentProcessId,CreationDate,CommandLine,ExecutablePath FROM Win32_Process";
+            string query = "SELECT Name,ProcessId,ParentProcessId,CreationDate,CommandLine,ExecutablePath,KernelModeTime,UserModeTime FROM Win32_Process";
             using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(query))
             using (ManagementObjectCollection results = searcher.Get())
             {
@@ -146,6 +146,13 @@ namespace SimTaskWidget
                             n.BornMs = (long)(ManagementDateTimeConverter.ToDateTime(created).ToUniversalTime() - Epoch).TotalMilliseconds;
                             try { n.CommandLine = row["CommandLine"] as string; } catch (ManagementException) { }
                             try { n.Path = row["ExecutablePath"] as string; } catch (ManagementException) { }
+                            try
+                            {
+                                long kernel = Convert.ToInt64(row["KernelModeTime"]);
+                                long user = Convert.ToInt64(row["UserModeTime"]);
+                                n.CpuMs = (kernel + user) / 10000L;
+                            }
+                            catch (Exception) { }
                             nodes.Add(n);
                         }
                         catch (Exception) { } // one unreadable process must not abort the sample
@@ -225,6 +232,7 @@ namespace SimTaskWidget
                         n.Parent = unchecked((int)entry.th32ParentProcessID);
                         n.Name = entry.szExeFile.Trim().ToLowerInvariant();
                         n.BornMs = BornOf(n.Id);
+                        n.CpuMs = CpuOf(n.Id);
                         n.Path = PathOf(n.Id);
                         nodes.Add(n);
                     }
@@ -246,6 +254,21 @@ namespace SimTaskWidget
                 if (!GetProcessTimes(h, out created, out exited, out kernel, out user)) return 0;
                 long ticks = ((long)created.dwHighDateTime << 32) | created.dwLowDateTime;
                 return (ticks - 116444736000000000L) / 10000L;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        private static long CpuOf(int pid)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                FILETIME created, exited, kernel, user;
+                if (!GetProcessTimes(h, out created, out exited, out kernel, out user)) return 0;
+                long kernelTicks = ((long)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime;
+                long userTicks = ((long)user.dwHighDateTime << 32) | user.dwLowDateTime;
+                return (kernelTicks + userTicks) / 10000L;
             }
             finally { CloseHandle(h); }
         }

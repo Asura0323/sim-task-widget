@@ -11,6 +11,7 @@ namespace SimTaskWidget
         public string Name;         // lower-case executable name
         public string Path;         // executable path, may be null (other users / WMI denied)
         public long BornMs;         // UTC milliseconds; also distinguishes PID reuse
+        public long CpuMs;          // kernel+user CPU time, milliseconds
         public string CommandLine;  // may be null
     }
 

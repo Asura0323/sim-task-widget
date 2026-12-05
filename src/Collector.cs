@@ -25,6 +25,7 @@ namespace SimTaskWidget
         private long _prevTotal;
         private long _cmdBlockedUntil;
         private readonly Dictionary<int, CmdCache> _cmdCache = new Dictionary<int, CmdCache>();
+        private readonly ComsolCpuTracker _comsolCpu = new ComsolCpuTracker();
 
         private sealed class CmdCache
         {
@@ -181,7 +182,8 @@ namespace SimTaskWidget
                 QueueReadResult queue = QueueSource.Read(_config.ReportsDirectory);
                 Snapshot previous;
                 lock (_gate) { previous = _latest; }
-                Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous);
+                List<ComsolCpuHit> cpuHits = UpdateComsolCpu(nodes, started);
+                Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits);
                 snapshot.Seq = Interlocked.Increment(ref _seq);
                 lock (_gate) { _latest = snapshot; }
 
@@ -206,7 +208,8 @@ namespace SimTaskWidget
         /// trees. A scan error keeps the last known rows but marks the sample bad.
         /// </summary>
         internal static Snapshot Compose(IList<ProcNode> nodes, string scanError, RuleSet rules,
-                                         QueueReadResult queue, long nowMs, Snapshot previous)
+                                         QueueReadResult queue, long nowMs, Snapshot previous,
+                                         IList<ComsolCpuHit> comsolCpuHits = null)
         {
             Snapshot snapshot = new Snapshot();
             snapshot.AtMs = nowMs;
@@ -225,6 +228,7 @@ namespace SimTaskWidget
                     rows.Add(AutoRow(session));
                 if (queue != null) MergeReports(rows, sessions, queue.Reports, rules, nowMs);
                 AddComsolLogs(rows, sessions, snapshot.IdleGuis, nodes, rules, nowMs);
+                AddComsolCpuRows(rows, sessions, snapshot.IdleGuis, comsolCpuHits, rules, nowMs);
                 snapshot.Ok = true;
                 snapshot.LastOkAtMs = nowMs;
             }
@@ -250,6 +254,56 @@ namespace SimTaskWidget
                 else if (row.StatusKey == "queued") snapshot.Queued++;
             }
             return snapshot;
+        }
+
+        private List<ComsolCpuHit> UpdateComsolCpu(IList<ProcNode> nodes, long nowMs)
+        {
+            if (nodes == null) return null;
+            ToolRule comsol = null;
+            foreach (ToolRule tool in _rules.Tools)
+                if (tool.Id == "comsol") { comsol = tool; break; }
+            if (comsol == null) return null;
+            return _comsolCpu.Update(nodes, comsol, _rules, nowMs);
+        }
+
+        private static void AddComsolCpuRows(List<TaskRow> rows, List<SessionInfo> sessions, List<GuiInfo> idle,
+                                              IList<ComsolCpuHit> hits, RuleSet rules, long nowMs)
+        {
+            if (hits == null || hits.Count == 0) return;
+            ToolRule comsol = null;
+            foreach (ToolRule tool in rules.Tools)
+                if (tool.Id == "comsol") { comsol = tool; break; }
+            if (comsol == null) return;
+
+            foreach (ComsolCpuHit hit in hits)
+            {
+                int pid = hit.Node.Id;
+                bool duplicate = false;
+                foreach (SessionInfo session in sessions)
+                    if (session.Born.ContainsKey(pid)) { duplicate = true; break; }
+                if (duplicate) continue;
+                foreach (TaskRow existing in rows)
+                    if (existing.Pids.Contains(pid)) { duplicate = true; break; }
+                if (duplicate) continue;
+
+                string project = ComsolCpuTracker.ProjectName(comsol, hit.Node);
+                TaskRow row = new TaskRow();
+                row.Key = "comsol-cpu:" + pid;
+                row.Tool = comsol.Label;
+                row.Version = Grouping.ResolveVersion(comsol, new ProcNode[] { hit.Node });
+                row.Project = project ?? "";
+                row.Title = String.IsNullOrEmpty(project) ? "COMSOL 求解" : project;
+                row.Status = "计算中";
+                row.StatusKey = "running";
+                row.StartedMs = hit.SinceMs > 0 ? hit.SinceMs : nowMs;
+                row.LastSeenMs = nowMs;
+                row.GroupText = "CPU 计算 · PID " + pid;
+                row.Source = "cpu";
+                row.Pids.Add(pid);
+                rows.Add(row);
+                for (int i = idle.Count - 1; i >= 0; i--)
+                    if (idle[i].Pid == pid) idle.RemoveAt(i);
+            }
         }
 
         private static void AddComsolLogs(List<TaskRow> rows, List<SessionInfo> sessions, List<GuiInfo> idle,

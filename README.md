@@ -75,7 +75,7 @@ Process names/parents/times come from a Toolhelp snapshot (tens of milliseconds 
 | FEKO | `cadfeko.exe`, `editfeko.exe` | `feko.exe`, `feko_*.exe` (e.g. `feko_mkl.csv.impi.exe`), `prefeko.exe`, `optfeko.exe`, `adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cfx` path, or the model name before `--run-from-gui` |
 | COMSOL | `comsol.exe` | `comsolbatch.exe`, `comsolclusterbatch.exe`, or `comsol.exe` with `-inputfile` / `-batch` / `-np` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | absolute `.mph` path |
 
-COMSOL Desktop can run an interactive solve inside the same `comsol.exe` process, where no child worker exists. For that case the tool also watches `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`: a recently written log means a solve is running, `Current Progress: N %` gives progress, and the model path in the log gives the project. Override the log root with `SIMTASKWIDGET_COMSOL_LOGS`.
+COMSOL Desktop can run an interactive solve inside the same `comsol.exe` process, where no child worker exists. For that case the tool also watches `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`: a recently written log means a solve is running, `Current Progress: N %` gives progress, and the model path in the log gives the project. If COMSOL is not configured to write solver logs, a conservative fallback marks a sustained CPU load (`comsolCpuPercent`, default 20% of the machine, for `comsolCpuSamples` samples) as “计算中”. Override the log root with `SIMTASKWIDGET_COMSOL_LOGS`.
 
 Grouping rules:
 
