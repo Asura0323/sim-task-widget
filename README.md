@@ -26,9 +26,9 @@ This tool fills that gap with three pieces:
 
 ## Features
 
-- Compact mode: `求解 N · 排队 M` (running / queued counters); click to expand.
+- Compact mode: `求解 N · 排队 M · 空闲 K` (running / queued / idle GUI counters); click to expand.
 - Expanded list: software, version, project or group PID, status, runtime, last sample, progress.
-- One row per idle GUI with project name, GUI PID and **how long the GUI has been open** — useful for finding windows left open after a run.
+- One row per idle GUI with project name, GUI PID and **how long the GUI has been open**. Idle GUIs older than 8 hours turn orange, older than 24 hours turn red (`idleWarnHours` / `idleHotHours` in the config).
 - Draggable, topmost toggle, tray restore, scrolling, 100–200% DPI, RDP session re-assert.
 - Read-only: WMI process query with a Toolhelp fallback; no solver interaction.
 - Optional task reports: queue, progress, results, stale detection.
@@ -60,9 +60,13 @@ reports\                              optional JSON task reports (beside the exe
 
 If the executable directory is not writable, the reports directory falls back to `%LOCALAPPDATA%\SimTaskWidget\reports`. Set `SIMTASKWIDGET_REPORTS` to use a different directory.
 
+Idle-GUI warning thresholds live in `config.xml`: `idleWarnHours` (default 8) and `idleHotHours` (default 24). Set either to 0 to disable that level.
+
 ## How tasks are discovered
 
-The scanner samples the process tree every 3.5 seconds.
+The scanner samples the process tree every 3.5 seconds while a task is running. When nothing is solving it backs off to 5 seconds; above 95% CPU it backs off to 7 seconds (`idleIntervalMs`, `highLoadIntervalMs`, `highLoadCpuPercent` in `rules/identify.json`).
+
+Process names/parents/times come from a Toolhelp snapshot (tens of milliseconds on a machine with hundreds of processes). WMI is only queried for command lines of candidate solver/GUI PIDs and the results are cached, so a steady state performs no WMI work at all.
 
 | Software | GUI processes | Solver processes | MPI / launcher | Project clue |
 |---|---|---|---|---|
@@ -76,7 +80,7 @@ Grouping rules:
 - One MPI job = one row (nearest `mpiexec`/`mpirun` + its creation time). A serial solve = the worker itself.
 - Same project name in two concurrent launches stays two rows (leader PID + creation time).
 - When one group exits, the other keeps updating.
-- GUI only, no solver: one row **per GUI process** with project, GUI PID, uptime and "无求解" (no solve). The GUI that owns an active solve is represented by the task row and not repeated.
+- GUI only, no solver: one row **per GUI process** with project, GUI PID, uptime and "无求解" (no solve). The GUI that owns an active solve is represented by the task row and not repeated. Long-idle GUIs are highlighted (orange ≥ 8 h, red ≥ 24 h by default).
 - If process sampling fails, the last rows stay visible and the header shows a sampling error.
 
 > Command lines and executable paths of processes owned by another user may be unavailable. Those rows still appear with the group PID and an unknown version.
@@ -174,11 +178,12 @@ tests/              test entry point and process-tree fixture builder
 ## Field status and limitations
 
 - **HFSS**: GUI/version and multiple simultaneous GUIs verified on Windows 10 and Server 2016/2019. MPI grouping is covered by regression tests and was validated on live two-machine HFSS runs during development.
-- **FEKO**: 2021.1 solve verified in the field — `cadfeko → runfeko → mpiexec → pmi_proxy → 8× feko_mkl.csv.impi.exe`. Other versions are based on install manifests and are marked pending.
-- **CST**: process names come from vendor install manifests and public documentation; a live CST GUI/solver has not been captured yet. The `Solver_*_AMD64.exe` family is covered by a regex.
+- **FEKO**: 2021.1 solve verified in the field — `cadfeko → runfeko → mpiexec → pmi_proxy → many feko_mkl.csv.impi.exe` workers, one row. Other versions are based on install manifests and are marked pending.
+- **CST**: 2024 GUI/solver verified in the field (`Design Environment → modeler → Solver_HF_TD`); other versions are based on install manifests and are marked pending.
 - Cross-user processes may hide command lines and paths; the tool degrades to group PID / unknown version instead of dropping the task.
 - The widget window is opaque: some remote/virtual desktops drop topmost flags at runtime, so the window is topmost at creation and re-asserts every 0.5 s instead of using per-pixel transparency.
 - Solver logs are not parsed; queue/progress/results come from task reports.
+- Expanded height is capped to the current screen's working area; extra rows scroll instead of growing past the screen.
 - UI labels are currently Chinese; the code uses UTF-8 strings and a `label` field per tool for localisation.
 
 ## Security

@@ -17,25 +17,109 @@ namespace SimTaskWidget
 
         public static List<ProcNode> Scan()
         {
-            Exception wmiError = null;
-            try
-            {
-                List<ProcNode> nodes = ScanWmi();
-                if (nodes.Count > 0) return nodes;
-            }
-            catch (Exception ex) { wmiError = ex; }
+            Exception toolError = null;
             try
             {
                 List<ProcNode> nodes = ScanToolhelp();
                 if (nodes.Count > 0) return nodes;
             }
+            catch (Exception ex) { toolError = ex; }
+            try
+            {
+                List<ProcNode> nodes = ScanWmi();
+                if (nodes.Count > 0) return nodes;
+            }
             catch (Exception ex)
             {
-                string detail = wmiError != null ? "WMI：" + wmiError.Message + "；Toolhelp：" + ex.Message : ex.Message;
+                string detail = toolError != null ? "Toolhelp：" + toolError.Message + "；WMI：" + ex.Message : ex.Message;
                 throw new InvalidOperationException("进程采样失败：" + detail);
             }
-            if (wmiError != null) throw new InvalidOperationException("进程采样失败：" + wmiError.Message);
+            if (toolError != null) throw new InvalidOperationException("进程采样失败：" + toolError.Message);
             return new List<ProcNode>();
+        }
+
+        public static List<ProcNode> ScanWithCommands(RuleSet rules)
+        {
+            List<ProcNode> nodes = Scan();
+            List<ProcNode> candidates = SelectCandidates(nodes, rules);
+            for (int offset = 0; offset < candidates.Count; offset += 40)
+            {
+                int count = Math.Min(40, candidates.Count - offset);
+                try { QueryCommandLines(candidates.GetRange(offset, count)); }
+                catch (Exception) { break; }
+            }
+            return nodes;
+        }
+
+        public static List<ProcNode> SelectCandidates(IList<ProcNode> nodes, RuleSet rules)
+        {
+            List<ProcNode> candidates = new List<ProcNode>();
+            if (nodes == null || rules == null) return candidates;
+            foreach (ToolRule tool in rules.Tools)
+            {
+                foreach (ProcNode node in nodes)
+                {
+                    if (tool.IsGui(node.Name) || tool.IsWorker(node.Name) ||
+                        Contains(tool.Launchers, node.Name) || Contains(tool.Engines, node.Name))
+                        candidates.Add(node);
+                }
+            }
+            return candidates;
+        }
+
+        private static bool Contains(string[] values, string name)
+        {
+            for (int i = 0; i < values.Length; i++) if (values[i] == name) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Fetch command lines/executable paths for a small set of candidate PIDs.
+        /// Toolhelp already supplies names/parents/times; WMI is only needed for
+        /// project-clue arguments, so this is called for new candidates only.
+        /// </summary>
+        public static void QueryCommandLines(IList<ProcNode> candidates)
+        {
+            if (candidates == null || candidates.Count == 0) return;
+            StringBuilder where = new StringBuilder();
+            foreach (ProcNode node in candidates)
+            {
+                if (where.Length > 0) where.Append(" OR ");
+                where.Append("ProcessId=").Append(node.Id);
+            }
+            string query = "SELECT ProcessId,CreationDate,CommandLine,ExecutablePath FROM Win32_Process WHERE " + where;
+            using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(query))
+            using (ManagementObjectCollection results = searcher.Get())
+            {
+                foreach (ManagementObject row in results)
+                {
+                    using (row)
+                    {
+                        try
+                        {
+                            int id = Convert.ToInt32(row["ProcessId"]);
+                            ProcNode node = null;
+                            foreach (ProcNode candidate in candidates)
+                                if (candidate.Id == id) { node = candidate; break; }
+                            if (node == null) continue;
+                            string created = row["CreationDate"] as string;
+                            if (!String.IsNullOrEmpty(created) && node.BornMs > 0)
+                            {
+                                long born = (long)(ManagementDateTimeConverter.ToDateTime(created).ToUniversalTime() - Epoch).TotalMilliseconds;
+                                if (Math.Abs(born - node.BornMs) > 2000) continue; // PID was reused
+                            }
+                            try { node.CommandLine = row["CommandLine"] as string; } catch (ManagementException) { }
+                            try
+                            {
+                                string path = row["ExecutablePath"] as string;
+                                if (!String.IsNullOrEmpty(path)) node.Path = path;
+                            }
+                            catch (ManagementException) { }
+                        }
+                        catch (Exception) { }
+                    }
+                }
+            }
         }
 
         private static List<ProcNode> ScanWmi()

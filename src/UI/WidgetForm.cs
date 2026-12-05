@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -90,6 +91,7 @@ namespace SimTaskWidget.UI
             _list.DoubleClick += delegate { if (OpenReportsRequested != null) OpenReportsRequested(); };
 
             RecalculateScale();
+            _list.SetIdleThresholds(_cfg.IdleWarnHours, _cfg.IdleHotHours);
             PlaceInitial();
             ApplyLayout(false);
             SystemEvents.SessionSwitch += OnSessionChanged;
@@ -113,14 +115,39 @@ namespace SimTaskWidget.UI
 
         public int RunningCount { get { return _snapshot == null ? 0 : _snapshot.Running; } }
         public int QueuedCount { get { return _snapshot == null ? 0 : _snapshot.Queued; } }
+        public int IdleCount { get { return _snapshot == null ? 0 : _snapshot.IdleGuis.Count; } }
+
+        private string HeaderText()
+        {
+            if (_snapshot == null) return "启动中";
+            if (!_snapshot.Ok) return "采集异常";
+            List<string> parts = new List<string>();
+            if (RunningCount > 0) parts.Add("求解 " + RunningCount);
+            if (QueuedCount > 0) parts.Add("排队 " + QueuedCount);
+            if (IdleCount > 0) parts.Add("空闲 " + IdleCount);
+            return parts.Count == 0 ? "无求解" : String.Join(" · ", parts.ToArray());
+        }
 
         // ---------- window geometry ----------
 
         private int HeaderHeight { get { return (int)(42 * _scale); } }
-        private int CollapsedWidth { get { return (int)(236 * _scale); } }
+        private int CollapsedWidth { get { return (int)(280 * _scale); } }
         private int CollapsedHeight { get { return (int)(40 * _scale); } }
         private int ExpandedWidth { get { return (int)(400 * _scale); } }
-        private int MaxListHeight { get { return (int)(360 * _scale); } }
+
+        private int MaxListHeight
+        {
+            get
+            {
+                Rectangle area = Screen.FromPoint(new Point(Location.X + Width / 2, Location.Y + Height / 2)).WorkingArea;
+                int available = area.Height - HeaderHeight - (int)(16 * _scale);
+                int max = (int)(360 * _scale);
+                if (available < max) max = available;
+                int min = (int)(56 * _scale);
+                if (max < min) max = min;
+                return max;
+            }
+        }
 
         private void RecalculateScale()
         {
@@ -272,10 +299,7 @@ namespace SimTaskWidget.UI
             }
             textLeft += (int)(13 * _scale);
 
-            string text;
-            if (!ok) text = "采集异常";
-            else if (RunningCount == 0 && QueuedCount == 0) text = _snapshot == null ? "启动中" : "无求解";
-            else text = "求解 " + RunningCount + (QueuedCount > 0 ? " · 排队 " + QueuedCount : "");
+            string text = HeaderText();
 
             Rectangle textRect = new Rectangle(textLeft, header.Top, Math.Max(10, textRight - textLeft), header.Height);
             TextRenderer.DrawText(g, text, _fontBody, textRect, !ok ? Warn : (_cfg.Expanded ? TextMain : TextSub),

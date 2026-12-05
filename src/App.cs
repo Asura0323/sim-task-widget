@@ -97,11 +97,17 @@ namespace SimTaskWidget
 
         private void UpdateTrayText(Snapshot snapshot)
         {
+            int idle = snapshot == null ? 0 : snapshot.IdleGuis.Count;
             string text;
             if (snapshot == null) text = "仿真任务悬浮窗 · 启动中";
             else if (!snapshot.Ok) text = "仿真任务悬浮窗 · 采集异常";
-            else if (snapshot.Running == 0 && snapshot.Queued == 0) text = "仿真任务悬浮窗 · 无求解";
-            else text = "仿真任务悬浮窗 · 求解 " + snapshot.Running + " · 排队 " + snapshot.Queued;
+            else if (snapshot.Running == 0 && snapshot.Queued == 0 && idle == 0) text = "仿真任务悬浮窗 · 无求解";
+            else
+            {
+                text = "仿真任务悬浮窗 · 求解 " + snapshot.Running;
+                if (snapshot.Queued > 0) text += " · 排队 " + snapshot.Queued;
+                if (idle > 0) text += " · 空闲 " + idle;
+            }
             if (text.Length > 63) text = text.Substring(0, 63);
             if (_tray.Text != text) _tray.Text = text;
         }

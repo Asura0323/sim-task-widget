@@ -15,6 +15,8 @@ namespace SimTaskWidget
         public bool AutoStart = false;
         public bool ShowIdleGuis = true;
         public bool DebugLog = false;
+        public int IdleWarnHours = 8;
+        public int IdleHotHours = 24;
         public string ReportsDirectory;
 
         public static string DirectoryPath
@@ -73,6 +75,11 @@ namespace SimTaskWidget
                 c.AutoStart = GetBool(root, "autoStart", c.AutoStart);
                 c.ShowIdleGuis = GetBool(root, "showIdleGuis", c.ShowIdleGuis);
                 c.DebugLog = GetBool(root, "debugLog", c.DebugLog);
+                c.IdleWarnHours = GetInt(root, "idleWarnHours", c.IdleWarnHours);
+                c.IdleHotHours = GetInt(root, "idleHotHours", c.IdleHotHours);
+                if (c.IdleWarnHours < 0) c.IdleWarnHours = 0;
+                if (c.IdleHotHours < 0) c.IdleHotHours = 0;
+                if (c.IdleHotHours > 0 && c.IdleHotHours < c.IdleWarnHours) c.IdleHotHours = c.IdleWarnHours;
             }
             catch (Exception) { }
             return c;
@@ -90,7 +97,9 @@ namespace SimTaskWidget
                     new XElement("topMost", TopMost),
                     new XElement("autoStart", AutoStart),
                     new XElement("showIdleGuis", ShowIdleGuis),
-                    new XElement("debugLog", DebugLog));
+                    new XElement("debugLog", DebugLog),
+                    new XElement("idleWarnHours", IdleWarnHours),
+                    new XElement("idleHotHours", IdleHotHours));
                 root.Save(FilePath);
             }
             catch (Exception) { }

@@ -64,7 +64,7 @@ namespace SimTaskWidget
                 Config config = Config.Load();
                 if (!String.IsNullOrEmpty(reportsPath)) config.ReportsDirectory = reportsPath;
                 QueueReadResult queue = QueueSource.Read(config.ReportsDirectory);
-                Snapshot snapshot = Collector.Compose(Scanner.Scan(), null, rules, queue, Collector.NowMs, null);
+                Snapshot snapshot = Collector.Compose(Scanner.ScanWithCommands(rules), null, rules, queue, Collector.NowMs, null);
                 TextWriter output = Console.Out;
                 output.WriteLine("规则：" + rules.Source);
                 output.WriteLine("任务回报目录：" + config.ReportsDirectory);

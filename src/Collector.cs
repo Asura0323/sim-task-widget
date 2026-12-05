@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace SimTaskWidget
@@ -20,11 +21,113 @@ namespace SimTaskWidget
         private Thread _thread;
         private volatile bool _running;
         private int _seq;
+        private long _prevIdle;
+        private long _prevTotal;
+        private long _cmdBlockedUntil;
+        private readonly Dictionary<int, CmdCache> _cmdCache = new Dictionary<int, CmdCache>();
+
+        private sealed class CmdCache
+        {
+            public long Born;
+            public string CommandLine;
+            public string Path;
+            public bool Queried;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+        private int CpuPercent()
+        {
+            long idle, kernel, user;
+            if (!GetSystemTimes(out idle, out kernel, out user)) return 0;
+            long total = kernel + user;
+            int percent = 0;
+            if (_prevTotal > 0 && total > _prevTotal)
+            {
+                double used = 1.0 - (double)(idle - _prevIdle) / (total - _prevTotal);
+                if (used < 0) used = 0;
+                if (used > 1) used = 1;
+                percent = (int)Math.Round(used * 100);
+            }
+            _prevIdle = idle;
+            _prevTotal = total;
+            return percent;
+        }
 
         public Collector(Config config, RuleSet rules)
         {
             _config = config;
             _rules = rules;
+        }
+
+        /// <summary>
+        /// Toolhelp gives the tree cheaply. WMI is only used for command lines of
+        /// candidate solver/GUI processes, and results are cached per PID+birth so
+        /// a steady state does no WMI work at all.
+        /// </summary>
+        private void EnrichCommands(List<ProcNode> nodes)
+        {
+            if (nodes == null || nodes.Count == 0) return;
+            List<ProcNode> candidates = Scanner.SelectCandidates(nodes, _rules);
+            if (candidates.Count == 0) return;
+
+            // A large MPI job can have hundreds of identically named workers; one
+            // command line per name is enough for the project clue.
+            List<ProcNode> query = new List<ProcNode>();
+            HashSet<string> seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool all = candidates.Count <= 40;
+            foreach (ProcNode node in candidates)
+            {
+                if (node.CommandLine != null) continue;
+                if (!all && !seenNames.Add(node.Name)) continue;
+                query.Add(node);
+            }
+
+            long now = NowMs;
+            List<ProcNode> missing = new List<ProcNode>();
+            foreach (ProcNode node in query)
+            {
+                CmdCache cached;
+                if (_cmdCache.TryGetValue(node.Id, out cached) && cached.Born == node.BornMs)
+                {
+                    if (cached.Queried)
+                    {
+                        node.CommandLine = cached.CommandLine;
+                        if (!String.IsNullOrEmpty(cached.Path)) node.Path = cached.Path;
+                    }
+                    continue;
+                }
+                missing.Add(node);
+            }
+
+            if (missing.Count > 0 && now >= _cmdBlockedUntil)
+            {
+                try
+                {
+                    for (int offset = 0; offset < missing.Count; offset += 40)
+                    {
+                        int count = Math.Min(40, missing.Count - offset);
+                        List<ProcNode> chunk = missing.GetRange(offset, count);
+                        Scanner.QueryCommandLines(chunk);
+                        foreach (ProcNode node in chunk)
+                        {
+                            CmdCache cache = new CmdCache();
+                            cache.Born = node.BornMs;
+                            cache.CommandLine = node.CommandLine;
+                            cache.Path = node.Path;
+                            cache.Queried = true;
+                            _cmdCache[node.Id] = cache;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // WMI unavailable: keep the tree, retry in a minute.
+                    _cmdBlockedUntil = now + 60000;
+                }
+            }
+            if (_cmdCache.Count > 512) _cmdCache.Clear();
         }
 
         public static long NowMs
@@ -68,7 +171,11 @@ namespace SimTaskWidget
                 long started = NowMs;
                 List<ProcNode> nodes = null;
                 string scanError = null;
-                try { nodes = Scanner.Scan(); }
+                try
+                {
+                    nodes = Scanner.Scan();
+                    EnrichCommands(nodes);
+                }
                 catch (Exception ex) { scanError = ex.Message; }
 
                 QueueReadResult queue = QueueSource.Read(_config.ReportsDirectory);
@@ -78,7 +185,11 @@ namespace SimTaskWidget
                 snapshot.Seq = Interlocked.Increment(ref _seq);
                 lock (_gate) { _latest = snapshot; }
 
-                int wait = _rules.ScanIntervalMs - (int)(NowMs - started);
+                int interval = _rules.ScanIntervalMs;
+                if (snapshot.Rows.Count == 0) interval = _rules.IdleIntervalMs;
+                else if (CpuPercent() >= _rules.HighLoadCpuPercent) interval = _rules.HighLoadIntervalMs;
+
+                int wait = interval - (int)(NowMs - started);
                 if (wait < 600) wait = 600;
                 int step = 0;
                 while (_running && step < wait)

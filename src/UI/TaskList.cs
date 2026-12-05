@@ -17,12 +17,16 @@ namespace SimTaskWidget.UI
         private static readonly Color TextDim = Color.FromArgb(112, 117, 128);
         private static readonly Color HoverBg = Color.FromArgb(20, 255, 255, 255);
         private static readonly Color BarColor = Color.FromArgb(90, 96, 108);
+        private static readonly Color WarnOrange = Color.FromArgb(255, 176, 84);
+        private static readonly Color HotRed = Color.FromArgb(255, 118, 118);
 
         private List<TaskRow> _rows = new List<TaskRow>();
         private List<GuiInfo> _idle = new List<GuiInfo>();
         private long _now;
         private int _scroll;
         private float _scale = 1f;
+        private int _idleWarnHours = 8;
+        private int _idleHotHours = 24;
         private int _hover = -1;
         private bool _barDrag;
         private int _barDragY;
@@ -63,6 +67,13 @@ namespace SimTaskWidget.UI
         {
             if (disposing) DisposeFonts();
             base.Dispose(disposing);
+        }
+
+        public void SetIdleThresholds(int warnHours, int hotHours)
+        {
+            _idleWarnHours = warnHours;
+            _idleHotHours = hotHours;
+            Invalidate();
         }
 
         public void UpdateData(Snapshot snapshot, long nowMs)
@@ -292,9 +303,19 @@ namespace SimTaskWidget.UI
 
         private void DrawIdleRow(Graphics g, GuiInfo gui, int y, int rowH, int rightPad)
         {
+            double hours = gui.StartedMs > 0 ? (_now - gui.StartedMs) / 3600000.0 : 0;
+            bool warn = _idleWarnHours > 0 && hours >= _idleWarnHours;
+            bool hot = _idleHotHours > 0 && hours >= _idleHotHours;
+            Color stateColor = hot ? HotRed : (warn ? WarnOrange : TextDim);
+
             int dotSize = (int)(7 * _scale);
             using (Pen pen = new Pen(Color.FromArgb(120, 124, 134), (float)Math.Max(1, 1.2 * _scale)))
                 g.DrawEllipse(pen, (int)(12 * _scale), y + (int)(15 * _scale), dotSize, dotSize);
+            if (warn)
+            {
+                using (SolidBrush dot = new SolidBrush(stateColor))
+                    g.FillEllipse(dot, (int)(12 * _scale), y + (int)(15 * _scale), dotSize, dotSize);
+            }
 
             int left = (int)(12 * _scale) + dotSize + (int)(8 * _scale);
             int rightWidth = (int)(92 * _scale);
@@ -305,13 +326,13 @@ namespace SimTaskWidget.UI
             Rectangle line1 = new Rectangle(left, y + (int)(4 * _scale), Math.Max(20, textWidth), (int)(20 * _scale));
             int labelWidth = TextRenderer.MeasureText(g, label + "  ", _fontTitle, Size.Empty,
                 TextFormatFlags.NoPadding).Width;
-            TextRenderer.DrawText(g, label, _fontTitle, line1, TextSub,
+            TextRenderer.DrawText(g, label, _fontTitle, line1, warn ? stateColor : TextSub,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             if (!String.IsNullOrEmpty(gui.Project))
             {
                 Rectangle rest = new Rectangle(left + labelWidth, line1.Y,
                     Math.Max(20, textWidth - labelWidth), line1.Height);
-                TextRenderer.DrawText(g, gui.Project, _fontTitle, rest, TextDim,
+                TextRenderer.DrawText(g, gui.Project, _fontTitle, rest, warn ? stateColor : TextDim,
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
@@ -319,13 +340,13 @@ namespace SimTaskWidget.UI
             string sub = "GUI PID " + gui.Pid +
                 (gui.StartedMs > 0 ? " · 已开 " + Uptime(gui.StartedMs) : " · 开启时间未知");
             Rectangle line2 = new Rectangle(left, y + (int)(23 * _scale), Math.Max(20, textWidth), (int)(18 * _scale));
-            TextRenderer.DrawText(g, sub, _fontSub, line2, TextDim,
+            TextRenderer.DrawText(g, sub, _fontSub, line2, warn ? stateColor : TextDim,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
 
             Rectangle statusRect = new Rectangle(Width - rightPad - rightWidth, y + (int)(4 * _scale),
                 rightWidth, (int)(18 * _scale));
-            TextRenderer.DrawText(g, "无求解", _fontStatus, statusRect, TextDim,
+            TextRenderer.DrawText(g, warn ? "长时间未关" : "无求解", _fontStatus, statusRect, stateColor,
                 TextFormatFlags.Right | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         }
 

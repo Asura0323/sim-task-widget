@@ -20,9 +20,9 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 
 ## 功能
 
-- 紧凑态“求解 N · 排队 M”，单击展开。
+- 紧凑态“求解 N · 排队 M · 空闲 K”，单击展开。
 - 展开后显示：软件、版本、工程名或组 PID、状态、运行时长、最近采样、进度。
-- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID 和“已开 X 天 Y 小时”，便于发现跑完忘关的界面。
+- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID 和“已开 X 天 Y 小时”；超过 8 小时变橙、超过 24 小时变红（`idleWarnHours` / `idleHotHours`）。
 - 拖动、置顶开关、托盘恢复、滚动、DPI 缩放、RDP 会话事件重申置顶。
 - 只读：WMI 进程查询（Toolhelp 回退），不干预求解器。
 - 任务回报可选：排队、进度、结果、过期提示、完成保留期。
@@ -54,9 +54,11 @@ reports\                              可选的任务回报目录（在 exe 旁�
 
 exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`；需要换目录可设环境变量 `SIMTASKWIDGET_REPORTS`。
 
+空闲 GUI 提醒阈值在 `config.xml`：`idleWarnHours`（默认 8）、`idleHotHours`（默认 24），设为 0 可关闭对应级别。
+
 ## 识别规则
 
-后台每 3.5 秒做一次只读进程采样，规则在 `rules/identify.json`：
+后台做只读进程采样：有任务时 3.5 秒一次，无任务时 5 秒一次，CPU 超过 95% 时 7 秒一次（`idleIntervalMs`、`highLoadIntervalMs`、`highLoadCpuPercent`）。进程名/父子/时间来自 Toolhelp 快照（几百个进程时几十毫秒）；只有候选求解/GUI 进程才用 WMI 查命令行，并做缓存，稳定状态不产生 WMI 查询。规则在 `rules/identify.json`：
 
 | 软件 | GUI | 求解进程 | MPI/启动器 | 工程线索 |
 |---|---|---|---|---|
@@ -132,12 +134,13 @@ build.cmd
 
 ## 现场状态与限制
 
-- **HFSS**：2026 R1、2022 R1 的 GUI/版本、多开已在现场验证；MPI 分组由回归和开发期双机实测覆盖。
-- **FEKO**：2021.1 求解链现场实测（`cadfeko → runfeko → mpiexec → pmi_proxy → 8× feko_mkl.csv.impi.exe`）；FEKO 2025 GUI 已实测；其他版本基于安装清单，标待实测。
-- **CST**：进程名来自厂商安装清单/公开文档，尚未捕捉到真实 GUI/求解进程，标待实测。
+- **HFSS**：2026 R1、2022 R1 的 GUI/版本、多开、求解进程已在现场验证；MPI 分组由回归和开发期双机实测覆盖。
+- **FEKO**：2021.1 求解链现场实测（`cadfeko → runfeko → mpiexec → pmi_proxy → 大量 feko_mkl.csv.impi.exe`，归为一行）；FEKO 2025 GUI 已实测；其他版本基于安装清单，标待实测。
+- **CST**：2024 的 GUI/求解链现场实测（Design Environment → modeler → Solver_HF_TD）；其他版本基于安装清单，标待实测。
 - 跨用户进程可能读不到命令行/路径，降级为组 PID/版本未知。
 - 悬浮窗为不透明窗口：部分远程/虚拟桌面会丢弃运行期置顶标记，改为创建期置顶 + 每 0.5 秒重申。
 - 不解析求解器日志；排队/进度依赖任务回报。
+- 展开高度按当前屏幕工作区封顶，任务多时滚动，不会超出屏幕。
 - 界面目前为中文。
 
 完整覆盖情况见 [VERSION-COVERAGE.md](VERSION-COVERAGE.md)。

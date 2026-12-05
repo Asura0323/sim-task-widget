@@ -70,6 +70,20 @@ namespace SimTaskWidget
                 }
                 samples++;
                 if (firstSample == null) firstSample = nodes;
+
+                List<ProcNode> fresh = new List<ProcNode>();
+                foreach (ProcNode node in nodes)
+                    if (!seen.ContainsKey(node.Id)) fresh.Add(node);
+                List<ProcNode> freshInteresting = new List<ProcNode>();
+                foreach (ProcNode node in fresh)
+                    if (IsInteresting(node, rules)) freshInteresting.Add(node);
+                for (int offset = 0; offset < freshInteresting.Count; offset += 40)
+                {
+                    int count = Math.Min(40, freshInteresting.Count - offset);
+                    try { Scanner.QueryCommandLines(freshInteresting.GetRange(offset, count)); }
+                    catch (Exception) { break; }
+                }
+
                 foreach (ProcNode node in nodes)
                 {
                     if (seen.ContainsKey(node.Id)) continue;
