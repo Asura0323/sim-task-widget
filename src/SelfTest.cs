@@ -460,7 +460,10 @@ namespace SimTaskWidget
             Expect(snapshot.Rows.Count == 4, "合并后不应多出重复行，实际 " + snapshot.Rows.Count);
             Expect(snapshot.Running == 4, "四个求解组应计为求解中");
 
-            report.Updated = DateTimeOffset.UtcNow.AddMinutes(-10);
+            // Use the test's fixed clock, not the wall clock, or this becomes
+            // time-travel-dependent after 2027-01-15.
+            report.Updated = new DateTimeOffset(1970, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                .AddMilliseconds(_now - 10 * 60000);
             Snapshot staleMatched = Collector.Compose(nodes, null, rules, queue, _now, null);
             TaskRow staleRow = FindRow(staleMatched, "hfss:20/2000");
             Expect(staleRow != null && staleRow.Stale, "命中但久未刷新的回报应提示过期");
