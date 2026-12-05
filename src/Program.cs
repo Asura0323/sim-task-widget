@@ -71,6 +71,12 @@ namespace SimTaskWidget
                 output.WriteLine("采样：" + (snapshot.Ok ? "正常" : "失败 " + snapshot.Error));
                 if (!String.IsNullOrEmpty(snapshot.QueueError)) output.WriteLine("回报：" + snapshot.QueueError);
                 output.WriteLine("求解 " + snapshot.Running + " · 排队 " + snapshot.Queued);
+                foreach (ToolRule tool in rules.Tools)
+                {
+                    if (tool.Id != "comsol") continue;
+                    output.WriteLine("提示：COMSOL CPU 兜底需要连续采样；--check 单帧看不到“计算”行。");
+                    break;
+                }
                 foreach (TaskRow row in snapshot.Rows)
                 {
                     output.WriteLine("[" + row.Status + "] " + row.Tool + " " + row.Version + " | " +

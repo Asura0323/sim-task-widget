@@ -67,7 +67,7 @@ exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\report
 | FEKO | `cadfeko.exe`、`editfeko.exe` | `feko.exe`、`feko_*.exe`（如 `feko_mkl.csv.impi.exe`）、`prefeko.exe`、`optfeko.exe`、`adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cfx` 路径，或 `--run-from-gui` 前的模型名 |
 | COMSOL | `comsol.exe`、`comsolmphserver.exe` | `comsolbatch.exe`、`comsolclusterbatch.exe`，或带 `batch` / `-inputfile` / `-batchlog` / `-outputfile` 的 `comsol.exe` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | 完整 `.mph` 路径 |
 
-COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没有子 worker。这种情况下工具会额外看 `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`：日志在最近仍在写 = 求解中，`Current Progress: N %` = 进度，日志里的模型路径 = 工程名。如果 COMSOL 没有开启求解日志，则用保守的 CPU 兜底：连续 `comsolCpuSamples` 个样本超过 `comsolCpuPercent`（默认整机 10%）才标“计算中”，并保留 `comsolCpuColdSamples` 个低样本防抖。可用环境变量 `SIMTASKWIDGET_COMSOL_LOGS` 覆盖日志根目录。
+COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没有子 worker。这种情况下工具会额外看 `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`：日志在最近仍在写 = 求解中，`Current Progress: N %` = 进度，日志里的模型路径 = 工程名。如果 COMSOL 没有开启求解日志，则用保守的 CPU 兜底：连续 `comsolCpuSamples` 个样本超过 `comsolCpuPercent`（默认整机 10%）才标“计算中”，并保留 `comsolCpuColdSamples` 个低样本防抖。核数少的机器请把 `comsolCpuPercent` 调高，避免单核绘图被误判。可用环境变量 `SIMTASKWIDGET_COMSOL_LOGS` 覆盖日志根目录。
 
 - 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
 - 同名工程并发按“启动器 PID + 启动时间”分别保留。

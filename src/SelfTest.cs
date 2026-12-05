@@ -460,6 +460,13 @@ namespace SimTaskWidget
             Expect(snapshot.Rows.Count == 4, "合并后不应多出重复行，实际 " + snapshot.Rows.Count);
             Expect(snapshot.Running == 4, "四个求解组应计为求解中");
 
+            report.Updated = DateTimeOffset.UtcNow.AddMinutes(-10);
+            Snapshot staleMatched = Collector.Compose(nodes, null, rules, queue, _now, null);
+            TaskRow staleRow = FindRow(staleMatched, "hfss:20/2000");
+            Expect(staleRow != null && staleRow.Stale, "命中但久未刷新的回报应提示过期");
+            Expect(staleRow.StatusKey == "running", "进程仍活着时过期回报不应改成 stale");
+            Expect(staleMatched.Running == 4, "进程仍活着时应继续计入求解数");
+
             report.RunBornMs = 1999;
             Snapshot mismatch = Collector.Compose(nodes, null, rules, queue, _now, null);
             Expect(mismatch.Rows.Count == 5, "启动时间不符时不应合并");

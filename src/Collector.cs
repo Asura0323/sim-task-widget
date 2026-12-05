@@ -424,7 +424,6 @@ namespace SimTaskWidget
                         if (String.IsNullOrEmpty(row.Project) && !String.IsNullOrEmpty(report.Project))
                             row.Project = report.Project;
                         row.Stale = (row.StatusKey == "running" || row.StatusKey == "post") && nowMs - updatedMs > staleMs;
-                        if (row.Stale) { row.StatusKey = "stale"; row.Status = "回报过期"; }
                     }
                     continue;
                 }

@@ -69,7 +69,7 @@ Remaining COMSOL field checks:
 
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
 - whether the command line contains the `.mph` path in each mode;
-- CPU threshold calibration on other machines (the 31 run is verified).
+- CPU threshold calibration on other machines: the 31 run used the earlier 20% default; the current default is 10%, so re-check on 31 and on low-core machines.
 
 COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log` on some configurations; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On 31 a normal-project solve produced no solver log, so the sustained-CPU fallback is the active path there (`comsolCpuPercent` default 10%, `comsolCpuSamples`, `comsolCpuColdSamples`, labelled “计算中”). Still pending: tune the threshold on other COMSOL machines, and verify the `comsolbatch -np` / `mpiexec` trees.
 

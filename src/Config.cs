@@ -70,6 +70,8 @@ namespace SimTaskWidget
                 if (root == null) return c;
                 c.X = GetInt(root, "x", c.X);
                 c.Y = GetInt(root, "y", c.Y);
+                // v0.1.0 wrote -1/-1 before the window was ever dragged.
+                if (c.X == -1 && c.Y == -1) { c.X = Int32.MinValue; c.Y = Int32.MinValue; }
                 c.Expanded = GetBool(root, "expanded", c.Expanded);
                 c.TopMost = GetBool(root, "topMost", c.TopMost);
                 c.AutoStart = GetBool(root, "autoStart", c.AutoStart);
