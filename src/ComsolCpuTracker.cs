@@ -27,6 +27,7 @@ namespace SimTaskWidget
             public long AtMs;
             public long HotSinceMs;
             public int HotCount;
+            public int ColdCount;
         }
 
         private static readonly Regex MphName = new Regex(@"[^\\/:*?""<>|\r\n]+\.mph", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -61,11 +62,18 @@ namespace SimTaskWidget
                     {
                         if (state.HotCount == 0) state.HotSinceMs = nowMs;
                         state.HotCount++;
+                        state.ColdCount = 0;
                     }
                     else
                     {
-                        state.HotCount = 0;
-                        state.HotSinceMs = 0;
+                        state.ColdCount++;
+                        if (state.HotCount < rules.ComsolCpuSamples) state.HotCount = 0;
+                        if (state.ColdCount >= rules.ComsolCpuColdSamples)
+                        {
+                            state.HotCount = 0;
+                            state.HotSinceMs = 0;
+                            state.ColdCount = 0;
+                        }
                     }
                 }
                 state.CpuMs = node.CpuMs;

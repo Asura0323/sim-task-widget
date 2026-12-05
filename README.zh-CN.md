@@ -20,11 +20,11 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 
 ## 功能
 
-- 紧凑态“求解 N · 排队 M · 空闲 K”，单击展开。
+- 紧凑态“求解 N · 计算 C · 排队 M · 空闲 K”，单击展开。
 - 展开后显示：软件、版本、工程名或组 PID、状态、运行时长、最近采样、进度。
 - 未求解的 GUI **每个进程一行**，显示工程名、GUI PID 和“已开 X 天 Y 小时”；超过 8 小时变橙、超过 24 小时变红（`idleWarnHours` / `idleHotHours`）。
 - 拖动、置顶开关、托盘恢复、滚动、DPI 缩放、RDP 会话事件重申置顶。
-- 只读：WMI 进程查询（Toolhelp 回退），不干预求解器。
+- 只读：Toolhelp 进程快照，WMI 仅补候选命令行；不干预求解器。
 - 任务回报可选：排队、进度、结果、过期提示、完成保留期。
 - 单 exe、.NET Framework 4.x；不联网、不需要管理员、不装驱动、不依赖 Python。
 - 进程名/版本规则在 `rules/identify.json`，加版本不用重编译。
@@ -42,7 +42,7 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 
 1. 把整个 `SimTaskWidget` 文件夹复制到目标机（例如 `D:\tools\SimTaskWidget`）。
 2. 双击 `SimTaskWidget.exe`（或 `start-widget.cmd`）。
-3. 紧凑态显示“求解 N · 排队 M”，单击展开；拖动标题移动，图钉切换置顶，`⌄` 收起，托盘恢复。
+3. 紧凑态显示“求解 N · 计算 C · 排队 M · 空闲 K”，单击展开；拖动标题移动，图钉切换置顶，`⌄` 收起，托盘恢复。
 4. 多开软件时，每个未求解的 GUI 单独一行，显示工程名和已开时长。
 
 首次运行会创建：
@@ -65,9 +65,9 @@ exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\report
 | HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`，引擎 `hfsscomengine.exe` | 完整 `.aedt` 路径 |
 | CST | `CST DESIGN ENVIRONMENT_AMD64.exe` | `Solver_HF_TD_AMD64.exe`、`Solver_HF_Tet_FD_AMD64.exe`、`Solver_HF_Hex_FD_AMD64.exe`、`Solver_HF_TLM_AMD64.exe`、`esolver_AMD64.exe` 等 `Solver_*_AMD64.exe` 族 | `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cst` 路径 |
 | FEKO | `cadfeko.exe`、`editfeko.exe` | `feko.exe`、`feko_*.exe`（如 `feko_mkl.csv.impi.exe`）、`prefeko.exe`、`optfeko.exe`、`adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cfx` 路径，或 `--run-from-gui` 前的模型名 |
-| COMSOL | `comsol.exe` | `comsolbatch.exe`、`comsolclusterbatch.exe`，或带 `-inputfile` / `-batch` / `-np` 的 `comsol.exe` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | 完整 `.mph` 路径 |
+| COMSOL | `comsol.exe`、`comsolmphserver.exe` | `comsolbatch.exe`、`comsolclusterbatch.exe`，或带 `batch` / `-inputfile` / `-batchlog` / `-outputfile` 的 `comsol.exe` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | 完整 `.mph` 路径 |
 
-COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没有子 worker。这种情况下工具会额外看 `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`：日志在最近仍在写 = 求解中，`Current Progress: N %` = 进度，日志里的模型路径 = 工程名。如果 COMSOL 没有开启求解日志，则用保守的 CPU 兜底：连续 `comsolCpuSamples` 个样本超过 `comsolCpuPercent`（默认整机 20%）才标“计算中”。可用环境变量 `SIMTASKWIDGET_COMSOL_LOGS` 覆盖日志根目录。
+COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没有子 worker。这种情况下工具会额外看 `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`：日志在最近仍在写 = 求解中，`Current Progress: N %` = 进度，日志里的模型路径 = 工程名。如果 COMSOL 没有开启求解日志，则用保守的 CPU 兜底：连续 `comsolCpuSamples` 个样本超过 `comsolCpuPercent`（默认整机 10%）才标“计算中”，并保留 `comsolCpuColdSamples` 个低样本防抖。可用环境变量 `SIMTASKWIDGET_COMSOL_LOGS` 覆盖日志根目录。
 
 - 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
 - 同名工程并发按“启动器 PID + 启动时间”分别保留。
@@ -122,7 +122,7 @@ COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没�
 - `--check`：打印一次识别结果，不显示窗口。
 - `--demo`：假数据演示界面。
 
-诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组、回报目录清单。不含工程内容、结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
+诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair/COMSOL 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组、回报目录清单，以及主机名/用户名/IP。不含工程文件内容、求解结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
 
 ## 构建
 

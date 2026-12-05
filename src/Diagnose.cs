@@ -52,7 +52,7 @@ namespace SimTaskWidget
             AppendComsolLogs(text);
 
             text.AppendLine("== 进程采样（" + seconds + " 秒）==");
-            text.AppendLine("说明：请让 CST / HFSS / FEKO 处于求解状态时运行本诊断；下面记录运行期间新出现的进程。");
+            text.AppendLine("说明：请让 CST / HFSS / FEKO / COMSOL 处于求解状态时运行本诊断；下面记录运行期间新出现的进程。");
             text.AppendLine();
 
             Dictionary<int, ProcNode> seen = new Dictionary<int, ProcNode>();
@@ -240,7 +240,7 @@ namespace SimTaskWidget
         private static bool IsSimulationSoftware(string name)
         {
             string lower = name.ToLowerInvariant();
-            string[] keys = new string[] { "cst", "feko", "ansys", "hfss", "altair", "electromagnetics", "simulia", "microwave", "cadfeko" };
+            string[] keys = new string[] { "cst", "feko", "ansys", "hfss", "altair", "comsol", "electromagnetics", "simulia", "microwave", "cadfeko" };
             foreach (string key in keys) if (lower.IndexOf(key, StringComparison.Ordinal) >= 0) return true;
             return false;
         }
@@ -328,7 +328,8 @@ namespace SimTaskWidget
             return path.IndexOf("cst", StringComparison.Ordinal) >= 0 ||
                    path.IndexOf("feko", StringComparison.Ordinal) >= 0 ||
                    path.IndexOf("ansys", StringComparison.Ordinal) >= 0 ||
-                   path.IndexOf("altair", StringComparison.Ordinal) >= 0;
+                   path.IndexOf("altair", StringComparison.Ordinal) >= 0 ||
+                   path.IndexOf("comsol", StringComparison.Ordinal) >= 0;
         }
 
         private static bool Contains(string[] values, string name)

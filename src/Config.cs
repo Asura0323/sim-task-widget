@@ -8,8 +8,8 @@ namespace SimTaskWidget
     /// <summary>User settings in %APPDATA%\SimTaskWidget\config.xml (tolerant reader).</summary>
     internal sealed class Config
     {
-        public int X = -1;
-        public int Y = -1;
+        public int X = Int32.MinValue;
+        public int Y = Int32.MinValue;
         public bool Expanded = true;
         public bool TopMost = true;
         public bool AutoStart = false;

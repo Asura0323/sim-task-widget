@@ -73,17 +73,13 @@ namespace SimTaskWidget
             List<ProcNode> candidates = Scanner.SelectCandidates(nodes, _rules);
             if (candidates.Count == 0) return;
 
-            // A large MPI job can have hundreds of identically named workers; one
-            // command line per name is enough for the project clue.
+            // A large MPI job can have hundreds of identically named workers; the
+            // selector already keeps one per (parent, name). Query everything that
+            // survives, so a second GUI or a concurrent same-name run still gets
+            // its own command line.
             List<ProcNode> query = new List<ProcNode>();
-            HashSet<string> seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool all = candidates.Count <= 40;
             foreach (ProcNode node in candidates)
-            {
-                if (node.CommandLine != null) continue;
-                if (!all && !seenNames.Add(node.Name)) continue;
-                query.Add(node);
-            }
+                if (node.CommandLine == null) query.Add(node);
 
             long now = NowMs;
             List<ProcNode> missing = new List<ProcNode>();
@@ -169,36 +165,53 @@ namespace SimTaskWidget
         {
             while (_running)
             {
-                long started = NowMs;
-                List<ProcNode> nodes = null;
-                string scanError = null;
                 try
                 {
-                    nodes = Scanner.Scan();
-                    EnrichCommands(nodes);
+                    long started = NowMs;
+                    List<ProcNode> nodes = null;
+                    string scanError = null;
+                    try
+                    {
+                        nodes = Scanner.Scan();
+                        EnrichCommands(nodes);
+                    }
+                    catch (Exception ex) { scanError = ex.Message; }
+
+                    QueueReadResult queue = QueueSource.Read(_config.ReportsDirectory);
+                    Snapshot previous;
+                    lock (_gate) { previous = _latest; }
+                    List<ComsolCpuHit> cpuHits = UpdateComsolCpu(nodes, started);
+                    Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits);
+                    snapshot.Seq = Interlocked.Increment(ref _seq);
+                    lock (_gate) { _latest = snapshot; }
+
+                    int interval = _rules.ScanIntervalMs;
+                    if (snapshot.Rows.Count == 0) interval = _rules.IdleIntervalMs;
+                    else if (CpuPercent() >= _rules.HighLoadCpuPercent) interval = _rules.HighLoadIntervalMs;
+
+                    int wait = interval - (int)(NowMs - started);
+                    if (wait < 600) wait = 600;
+                    int step = 0;
+                    while (_running && step < wait)
+                    {
+                        int slice = Math.Min(200, wait - step);
+                        Thread.Sleep(slice);
+                        step += slice;
+                    }
                 }
-                catch (Exception ex) { scanError = ex.Message; }
-
-                QueueReadResult queue = QueueSource.Read(_config.ReportsDirectory);
-                Snapshot previous;
-                lock (_gate) { previous = _latest; }
-                List<ComsolCpuHit> cpuHits = UpdateComsolCpu(nodes, started);
-                Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits);
-                snapshot.Seq = Interlocked.Increment(ref _seq);
-                lock (_gate) { _latest = snapshot; }
-
-                int interval = _rules.ScanIntervalMs;
-                if (snapshot.Rows.Count == 0) interval = _rules.IdleIntervalMs;
-                else if (CpuPercent() >= _rules.HighLoadCpuPercent) interval = _rules.HighLoadIntervalMs;
-
-                int wait = interval - (int)(NowMs - started);
-                if (wait < 600) wait = 600;
-                int step = 0;
-                while (_running && step < wait)
+                catch (Exception ex)
                 {
-                    int slice = Math.Min(200, wait - step);
-                    Thread.Sleep(slice);
-                    step += slice;
+                    // A bug in one sample must not kill the collector thread.
+                    try
+                    {
+                        Snapshot previous;
+                        lock (_gate) { previous = _latest; }
+                        Snapshot bad = Compose(null, "采集循环异常：" + ex.Message, _rules, null, NowMs, previous);
+                        bad.Seq = Interlocked.Increment(ref _seq);
+                        lock (_gate) { _latest = bad; }
+                    }
+                    catch (Exception) { }
+                    if (_running) Thread.Sleep(2000);
                 }
             }
         }
@@ -248,10 +261,12 @@ namespace SimTaskWidget
             snapshot.Rows = rows;
             snapshot.Running = 0;
             snapshot.Queued = 0;
+            snapshot.Cpu = 0;
             foreach (TaskRow row in rows)
             {
                 if (row.StatusKey == "running") snapshot.Running++;
                 else if (row.StatusKey == "queued") snapshot.Queued++;
+                else if (row.StatusKey == "cpu") snapshot.Cpu++;
             }
             return snapshot;
         }
@@ -294,7 +309,7 @@ namespace SimTaskWidget
                 row.Project = project ?? "";
                 row.Title = String.IsNullOrEmpty(project) ? "COMSOL 求解" : project;
                 row.Status = "计算中";
-                row.StatusKey = "running";
+                row.StatusKey = "cpu";
                 row.StartedMs = hit.SinceMs > 0 ? hit.SinceMs : nowMs;
                 row.LastSeenMs = nowMs;
                 row.GroupText = "CPU 计算 · PID " + pid;
@@ -326,6 +341,16 @@ namespace SimTaskWidget
                 foreach (TaskRow existing in rows)
                     if (existing.Pids.Contains(pid)) { duplicate = true; break; }
                 if (duplicate) continue;
+
+                ProcNode logNode = null;
+                foreach (ProcNode candidate in nodes)
+                    if (candidate.Id == pid) { logNode = candidate; break; }
+                if (logNode == null) continue;
+                bool isComsol = comsol.IsGui(logNode.Name) || comsol.IsWorker(logNode.Name) ||
+                                (!String.IsNullOrEmpty(logNode.Path) &&
+                                 logNode.Path.IndexOf("comsol", StringComparison.OrdinalIgnoreCase) >= 0);
+                if (!isComsol) continue;
+
                 rows.Add(row);
                 for (int i = idle.Count - 1; i >= 0; i--)
                     if (idle[i].Pid == pid) idle.RemoveAt(i);
@@ -399,6 +424,7 @@ namespace SimTaskWidget
                         if (String.IsNullOrEmpty(row.Project) && !String.IsNullOrEmpty(report.Project))
                             row.Project = report.Project;
                         row.Stale = (row.StatusKey == "running" || row.StatusKey == "post") && nowMs - updatedMs > staleMs;
+                        if (row.Stale) { row.StatusKey = "stale"; row.Status = "回报过期"; }
                     }
                     continue;
                 }
@@ -418,6 +444,7 @@ namespace SimTaskWidget
                 extra.Detail = report.Content;
                 extra.Source = "report";
                 extra.Stale = (extra.StatusKey == "running" || extra.StatusKey == "post") && nowMs - updatedMs > staleMs;
+                if (extra.Stale) { extra.StatusKey = "stale"; extra.Status = "回报过期"; }
                 rows.Add(extra);
             }
         }
@@ -428,12 +455,14 @@ namespace SimTaskWidget
             {
                 case "running": return 0;
                 case "queued": return 1;
-                case "post": return 2;
-                case "blocked": return 3;
-                case "failed": return 4;
-                case "done": return 5;
-                case "cancelled": return 6;
-                default: return 7;
+                case "cpu": return 2;
+                case "post": return 3;
+                case "stale": return 4;
+                case "blocked": return 5;
+                case "failed": return 6;
+                case "done": return 7;
+                case "cancelled": return 8;
+                default: return 9;
             }
         }
 

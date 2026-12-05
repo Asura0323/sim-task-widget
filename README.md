@@ -26,11 +26,11 @@ This tool fills that gap with three pieces:
 
 ## Features
 
-- Compact mode: `求解 N · 排队 M · 空闲 K` (running / queued / idle GUI counters); click to expand.
+- Compact mode: `求解 N · 计算 C · 排队 M · 空闲 K` (confirmed solve / CPU-inferred / queued / idle GUI counters); click to expand.
 - Expanded list: software, version, project or group PID, status, runtime, last sample, progress.
 - One row per idle GUI with project name, GUI PID and **how long the GUI has been open**. Idle GUIs older than 8 hours turn orange, older than 24 hours turn red (`idleWarnHours` / `idleHotHours` in the config).
 - Draggable, topmost toggle, tray restore, scrolling, 100–200% DPI, RDP session re-assert.
-- Read-only: WMI process query with a Toolhelp fallback; no solver interaction.
+- Read-only: Toolhelp process snapshot with a WMI command-line fallback; no solver interaction.
 - Optional task reports: queue, progress, results, stale detection.
 - Single `.exe`; .NET Framework 4.x only; no network, no admin, no driver, no Python.
 - Process/version rules live in `rules/identify.json`; adding a version does not require recompiling.
@@ -71,11 +71,11 @@ Process names/parents/times come from a Toolhelp snapshot (tens of milliseconds 
 | Software | GUI processes | Solver processes | MPI / launcher | Project clue |
 |---|---|---|---|---|
 | HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`, engine `hfsscomengine.exe` | absolute `.aedt` path on the command line |
-| CST | `CST DESIGN ENVIRONMENT_AMD64.exe`, `modeler_AMD64.exe` | `Solver_HF_TD_AMD64.exe`, `Solver_HF_Tet_FD_AMD64.exe`, `Solver_HF_Hex_FD_AMD64.exe`, `Solver_HF_TLM_AMD64.exe`, `esolver_AMD64.exe`, and the `Solver_*_AMD64.exe` family | `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cst` path |
+| CST | `CST DESIGN ENVIRONMENT_AMD64.exe` | `Solver_HF_TD_AMD64.exe`, `Solver_HF_Tet_FD_AMD64.exe`, `Solver_HF_Hex_FD_AMD64.exe`, `Solver_HF_TLM_AMD64.exe`, `esolver_AMD64.exe`, and the `Solver_*_AMD64.exe` family | `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cst` path |
 | FEKO | `cadfeko.exe`, `editfeko.exe` | `feko.exe`, `feko_*.exe` (e.g. `feko_mkl.csv.impi.exe`), `prefeko.exe`, `optfeko.exe`, `adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cfx` path, or the model name before `--run-from-gui` |
-| COMSOL | `comsol.exe` | `comsolbatch.exe`, `comsolclusterbatch.exe`, or `comsol.exe` with `-inputfile` / `-batch` / `-np` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | absolute `.mph` path |
+| COMSOL | `comsol.exe`, `comsolmphserver.exe` | `comsolbatch.exe`, `comsolclusterbatch.exe`, or `comsol.exe` with `batch` / `-inputfile` / `-batchlog` / `-outputfile` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | absolute `.mph` path |
 
-COMSOL Desktop can run an interactive solve inside the same `comsol.exe` process, where no child worker exists. For that case the tool also watches `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`: a recently written log means a solve is running, `Current Progress: N %` gives progress, and the model path in the log gives the project. If COMSOL is not configured to write solver logs, a conservative fallback marks a sustained CPU load (`comsolCpuPercent`, default 20% of the machine, for `comsolCpuSamples` samples) as “计算中”. Override the log root with `SIMTASKWIDGET_COMSOL_LOGS`.
+COMSOL Desktop can run an interactive solve inside the same `comsol.exe` process, where no child worker exists. For that case the tool also watches `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log`: a recently written log means a solve is running, `Current Progress: N %` gives progress, and the model path in the log gives the project. If COMSOL is not configured to write solver logs, a conservative fallback marks a sustained CPU load (`comsolCpuPercent`, default 10% of the machine, for `comsolCpuSamples` samples; it stays up for `comsolCpuColdSamples` low samples) as “计算中”. Override the log root with `SIMTASKWIDGET_COMSOL_LOGS`.
 
 Grouping rules:
 
@@ -147,7 +147,7 @@ See [VERSION-COVERAGE.md](VERSION-COVERAGE.md) for what has actually been observ
 - `SimTaskWidget.exe --check` — print the current recognition result once, no window.
 - `SimTaskWidget.exe --demo` — show the UI with fake data.
 
-The diagnostic contains OS/runtime/DPI/RDP state, installed CST/FEKO/Ansys/Altair registry entries, the active rules, a process snapshot with command lines and file versions, discovered groups, and the report directory listing. It contains no project data, solver results or credentials.
+The diagnostic contains OS/runtime/DPI/RDP state, installed CST/FEKO/Ansys/Altair/COMSOL registry entries, the active rules, a process snapshot with command lines and file versions, discovered groups, host name/user/IP, and the report directory listing. It contains no project file contents, solver results or credentials. Review it before sharing publicly.
 
 ## Build
 
@@ -165,7 +165,7 @@ Source layout:
 src/
   Program.cs        entry point, --check/--inspect/--selftest/--demo
   App.cs            tray menu, UI timer, collector lifecycle
-  Scanner.cs        read-only process snapshot (WMI, Toolhelp fallback)
+  Scanner.cs        read-only process snapshot (Toolhelp, WMI command-line fallback)
   Rules.cs          identify.json + built-in defaults
   Grouping.cs       process tree -> solver groups and idle GUIs
   QueueSource.cs    task report parsing/validation

@@ -116,6 +116,7 @@ namespace SimTaskWidget.UI
         public int RunningCount { get { return _snapshot == null ? 0 : _snapshot.Running; } }
         public int QueuedCount { get { return _snapshot == null ? 0 : _snapshot.Queued; } }
         public int IdleCount { get { return _snapshot == null ? 0 : _snapshot.IdleGuis.Count; } }
+        public int CpuCount { get { return _snapshot == null ? 0 : _snapshot.Cpu; } }
 
         private string HeaderText()
         {
@@ -123,6 +124,7 @@ namespace SimTaskWidget.UI
             if (!_snapshot.Ok) return "采集异常";
             List<string> parts = new List<string>();
             if (RunningCount > 0) parts.Add("求解 " + RunningCount);
+            if (CpuCount > 0) parts.Add("计算 " + CpuCount);
             if (QueuedCount > 0) parts.Add("排队 " + QueuedCount);
             if (IdleCount > 0) parts.Add("空闲 " + IdleCount);
             return parts.Count == 0 ? "无求解" : String.Join(" · ", parts.ToArray());
@@ -165,7 +167,7 @@ namespace SimTaskWidget.UI
         private void PlaceInitial()
         {
             Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            if (_cfg.X >= 0 && _cfg.Y >= 0)
+            if (_cfg.X != Int32.MinValue && _cfg.Y != Int32.MinValue)
             {
                 Location = new Point(_cfg.X, _cfg.Y);
                 ClampToScreen();
