@@ -2,6 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%20Server%202016%2B-lightgrey)
+[![build](https://github.com/Asura0323/sim-task-widget/actions/workflows/build.yml/badge.svg)](https://github.com/Asura0323/sim-task-widget/actions/workflows/build.yml)
 
 A read-only desktop floating window that shows local **CST Studio Suite**, **Ansys HFSS** and **Altair FEKO** simulation tasks on Windows. It watches the process tree, groups MPI launches into single tasks, and merges optional JSON task reports for queue state and progress.
 
