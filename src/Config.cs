@@ -34,6 +34,12 @@ namespace SimTaskWidget
         {
             get
             {
+                string custom = Environment.GetEnvironmentVariable("SIMTASKWIDGET_REPORTS");
+                if (!String.IsNullOrEmpty(custom))
+                {
+                    try { Directory.CreateDirectory(custom); return custom; }
+                    catch (Exception) { }
+                }
                 string beside = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "reports");
                 try
                 {
@@ -67,8 +73,6 @@ namespace SimTaskWidget
                 c.AutoStart = GetBool(root, "autoStart", c.AutoStart);
                 c.ShowIdleGuis = GetBool(root, "showIdleGuis", c.ShowIdleGuis);
                 c.DebugLog = GetBool(root, "debugLog", c.DebugLog);
-                string reports = GetString(root, "reportsDirectory", null);
-                if (!String.IsNullOrEmpty(reports) && Directory.Exists(reports)) c.ReportsDirectory = reports;
             }
             catch (Exception) { }
             return c;
@@ -86,8 +90,7 @@ namespace SimTaskWidget
                     new XElement("topMost", TopMost),
                     new XElement("autoStart", AutoStart),
                     new XElement("showIdleGuis", ShowIdleGuis),
-                    new XElement("debugLog", DebugLog),
-                    new XElement("reportsDirectory", ReportsDirectory));
+                    new XElement("debugLog", DebugLog));
                 root.Save(FilePath);
             }
             catch (Exception) { }

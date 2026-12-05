@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%20Server%202016%2B-lightgrey)
 [![build](https://github.com/Asura0323/sim-task-widget/actions/workflows/build.yml/badge.svg)](https://github.com/Asura0323/sim-task-widget/actions/workflows/build.yml)
 
-A read-only desktop floating window that shows local **CST Studio Suite**, **Ansys HFSS** and **Altair FEKO** simulation tasks on Windows. It watches the process tree, groups MPI launches into single tasks, and merges optional JSON task reports for queue state and progress.
+A read-only desktop floating window that shows local **CST Studio Suite**, **Ansys HFSS**, **Altair FEKO** and **COMSOL Multiphysics** simulation tasks on Windows. It watches the process tree, groups MPI launches into single tasks, and merges optional JSON task reports for queue state and progress.
 
 Designed for offline simulation servers where solvers are started by hand from the GUI, there is no cluster scheduler, and nobody wants to install Python, Java or a web service on the machine.
 
@@ -54,11 +54,11 @@ This tool fills that gap with three pieces:
 On first run it creates:
 
 ```
-reports\                              optional JSON task reports
+reports\                              optional JSON task reports (beside the exe)
 %APPDATA%\SimTaskWidget\config.xml    position, expanded state, topmost
 ```
 
-If the executable directory is not writable, the reports directory falls back to `%LOCALAPPDATA%\SimTaskWidget\reports`.
+If the executable directory is not writable, the reports directory falls back to `%LOCALAPPDATA%\SimTaskWidget\reports`. Set `SIMTASKWIDGET_REPORTS` to use a different directory.
 
 ## How tasks are discovered
 
@@ -69,6 +69,7 @@ The scanner samples the process tree every 3.5 seconds.
 | HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`, engine `hfsscomengine.exe` | absolute `.aedt` path on the command line |
 | CST | `CST DESIGN ENVIRONMENT_AMD64.exe`, `modeler_AMD64.exe` | `Solver_HF_TD_AMD64.exe`, `Solver_HF_Tet_FD_AMD64.exe`, `Solver_HF_Hex_FD_AMD64.exe`, `Solver_HF_TLM_AMD64.exe`, `esolver_AMD64.exe`, and the `Solver_*_AMD64.exe` family | `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cst` path |
 | FEKO | `cadfeko.exe`, `editfeko.exe` | `feko.exe`, `feko_*.exe` (e.g. `feko_mkl.csv.impi.exe`), `prefeko.exe`, `optfeko.exe`, `adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | absolute `.cfx` path, or the model name before `--run-from-gui` |
+| COMSOL | `comsol.exe` | `comsolbatch.exe`, `comsolclusterbatch.exe`, or `comsol.exe` with `-inputfile` / `-batch` / `-np` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | absolute `.mph` path |
 
 Grouping rules:
 
@@ -120,11 +121,16 @@ A matched report and process group render as one row: process data supplies runt
 
 - `guis`, `workers`, `launchers`, `engines` — lowercase process names.
 - `workerPatterns` — regexes for families such as `Solver_*_AMD64.exe` and `feko_*.exe`.
+- `workerCommandRegex` — treats a GUI executable as a solver when its command line matches (used by COMSOL `comsol.exe -inputfile …`).
 - `projectExtensions` — extract an absolute project path from the command line.
 - `projectAltRegex` — optional second pattern with a named group `p` (used by FEKO for `--run-from-gui`).
 - `versions` — map install path or file version to a display version; `source` is `path` or `file`, `format` may use `{1}`, `{2}`.
 
 Adding a new solver build is a JSON edit and a restart. A malformed rules file falls back to built-in defaults.
+
+### Other Ansys products (Fluent, Maxwell, Mechanical APDL, …)
+
+The grouping engine is product-agnostic, but each product has its own executables and version layout, so it is **not** recognised automatically. Adding one means a new tool entry in `rules/identify.json`: GUI/worker/launcher/engine names, project extension, and version rules. `ansysedt.exe`-based AEDT products (Maxwell, Q3D, Icepak) can share an AEDT-style entry once their worker process names are observed; Fluent and Mechanical APDL use different binaries. A diagnostic from a running solve is enough to add the rule.
 
 See [VERSION-COVERAGE.md](VERSION-COVERAGE.md) for what has actually been observed in the field versus what is based on vendor install manifests.
 

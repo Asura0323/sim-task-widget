@@ -1,6 +1,6 @@
 # SimTaskWidget（仿真任务悬浮窗）
 
-Windows 仿真服务器上的**离线、只读**桌面悬浮窗：自动发现本机 CST Studio Suite / Ansys HFSS / Altair FEKO 的求解进程，并读取可选的任务回报 JSON（排队、进度、结果）。可拖动、可置顶、可收进托盘，断网可用，普通用户即可运行。
+Windows 仿真服务器上的**离线、只读**桌面悬浮窗：自动发现本机 CST Studio Suite / Ansys HFSS / Altair FEKO / COMSOL Multiphysics 的求解进程，并读取可选的任务回报 JSON（排队、进度、结果）。可拖动、可置顶、可收进托盘，断网可用，普通用户即可运行。
 
 ![演示](docs/demo.gif)
 
@@ -48,11 +48,11 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 首次运行会创建：
 
 ```
-reports\                              可选的任务回报目录
+reports\                              可选的任务回报目录（在 exe 旁）
 %APPDATA%\SimTaskWidget\config.xml    窗口位置/展开状态/置顶
 ```
 
-exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`。
+exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`；需要换目录可设环境变量 `SIMTASKWIDGET_REPORTS`。
 
 ## 识别规则
 
@@ -61,8 +61,9 @@ exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\report
 | 软件 | GUI | 求解进程 | MPI/启动器 | 工程线索 |
 |---|---|---|---|---|
 | HFSS | `ansysedt.exe` | `hf3d.exe` | `mpiexec.exe` / `mpirun.exe`，引擎 `hfsscomengine.exe` | 完整 `.aedt` 路径 |
-| CST | `CST DESIGN ENVIRONMENT_AMD64.exe`、`modeler_AMD64.exe` | `Solver_HF_TD_AMD64.exe`、`Solver_HF_Tet_FD_AMD64.exe`、`Solver_HF_Hex_FD_AMD64.exe`、`Solver_HF_TLM_AMD64.exe`、`esolver_AMD64.exe` 等 `Solver_*_AMD64.exe` 族 | `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cst` 路径 |
+| CST | `CST DESIGN ENVIRONMENT_AMD64.exe` | `Solver_HF_TD_AMD64.exe`、`Solver_HF_Tet_FD_AMD64.exe`、`Solver_HF_Hex_FD_AMD64.exe`、`Solver_HF_TLM_AMD64.exe`、`esolver_AMD64.exe` 等 `Solver_*_AMD64.exe` 族 | `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cst` 路径 |
 | FEKO | `cadfeko.exe`、`editfeko.exe` | `feko.exe`、`feko_*.exe`（如 `feko_mkl.csv.impi.exe`）、`prefeko.exe`、`optfeko.exe`、`adaptfeko.exe` | `runfeko.exe` / `mpiexec.exe` / `mpiexec.hydra.exe` | 完整 `.cfx` 路径，或 `--run-from-gui` 前的模型名 |
+| COMSOL | `comsol.exe` | `comsolbatch.exe`、`comsolclusterbatch.exe`，或带 `-inputfile` / `-batch` / `-np` 的 `comsol.exe` | `mpiexec.exe` / `mpirun.exe` / `mpiexec.hydra.exe` | 完整 `.mph` 路径 |
 
 - 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
 - 同名工程并发按“启动器 PID + 启动时间”分别保留。
@@ -71,6 +72,10 @@ exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\report
 - 采样失败：保留上一帧任务，头部显示“采集异常”。
 
 > 跨用户/跨会话的进程可能读不到命令行和路径；此时仍按进程树分组，显示组 PID 和“版本未知”，不会漏掉任务。
+
+### 其他 Ansys 产品（Fluent、Maxwell、Mechanical APDL 等）
+
+分组引擎是产品无关的，但每个产品的可执行文件名和版本布局不同，**不会自动识别**。新增一个产品 = 在 `rules/identify.json` 加一条：GUI/worker/launcher/engine 进程名、工程扩展名、版本规则。基于 `ansysedt.exe` 的 AEDT 产品（Maxwell、Q3D、Icepak）在确认 worker 进程名后可以共用一条 AEDT 风格规则；Fluent 和 Mechanical APDL 是另外的二进制。一次求解时的诊断就足够补规则。
 
 ## 任务回报（可选）
 

@@ -33,7 +33,7 @@ namespace SimTaskWidget
                 List<ProcNode> guis = new List<ProcNode>();
                 foreach (ProcNode n in nodes)
                 {
-                    if (tool.IsWorker(n.Name)) workers.Add(n);
+                    if (tool.IsWorkerProcess(n)) workers.Add(n);
                     else if (tool.IsGui(n.Name)) guis.Add(n);
                 }
 
@@ -81,7 +81,8 @@ namespace SimTaskWidget
                         if (session.GuiPid == 0) session.GuiPid = gui.Id;
                         session.Born[gui.Id] = gui.BornMs;
                     }
-                    string project = ProjectName(tool, worker) ?? ProjectName(tool, leader) ?? ProjectName(tool, engine);
+                    string project = ProjectName(tool, worker) ?? ProjectName(tool, leader) ??
+                                     ProjectName(tool, engine) ?? ProjectName(tool, gui);
                     if (!String.IsNullOrEmpty(project) && session.Project != project)
                         session.Project = session.Project == null ? project : session.Project + "、" + project;
                 }

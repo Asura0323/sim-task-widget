@@ -2,68 +2,87 @@
 
 Status legend:
 
-- **Verified** — the software was actually observed on a machine and correctly recognised.
-- **Install confirmed** — the version/install was found in the registry or on disk, but no GUI/solver process was observed running.
-- **Pending** — rule exists but no field evidence yet.
-- **Documented only** — process names come from vendor install manifests or public documentation.
+- **Verified** — the software was observed on a machine and correctly recognised.
+- **Install confirmed** — the version/install was found, but no GUI/solver was observed running.
+- **Documented only** — process names come from vendor documentation/manifests; no field evidence yet.
+- **Pending** — rule exists but no evidence.
 
-This page is intentionally conservative: it records what has been observed, not what the rules could theoretically match.
+The table records what has been observed, not what the rules could theoretically match.
 
 ## Tested environment
 
 - Windows 10 Pro / Pro for Workstations 1803 (17134), 1909 (18363), 22H2 (19045)
 - Windows Server 2016 Datacenter (14393), Windows Server 2019 Datacenter (17763)
 - .NET Framework 4.0.30319.42000 (4.x)
-- Resolution 1920×1080, 100% DPI; plus local 125% DPI interaction tests
-- Five field machines, all running `SimTaskWidget.exe` and producing diagnostics
+- 1920×1080 at 100% DPI in the field; local 125% DPI interaction tests
+- Multiple field rounds: idle machines, HFSS/CST/FEKO solving, multiple GUI windows
 
 ## HFSS (Ansys Electronics Desktop)
 
 | Version | Status | Evidence |
 |---|---|---|
-| 2026 R1 (`v261`, file version 2026.1.0.1) | **Verified** (GUI/version) | `ansysedt.exe` with no project → “HFSS 2026 R1 · no solve” |
-| 2022 R1 (`v221`) | **Verified** (GUI/version, multiple simultaneous GUIs) | 10+ `ansysedt.exe` instances across three machines; each GUI row carried its own project path and uptime |
-| 2024 R1 (`v241`, 24.1.0.1) | Install confirmed | Local install; version mapping verified from path/file version |
+| 2026 R1 (`v261`, 2026.1.0.1) | **Verified** (GUI/version) | `ansysedt.exe` with no project → “HFSS 2026 R1 · no solve” |
+| 2022 R1 (`v221`) | **Verified** (GUI + solver) | 10+ `ansysedt.exe` instances; `hf3d.exe` under `hfsscomengine.exe`; project taken from the GUI when the worker command line only had a temporary `.pjt` path |
+| 2024 R1 (`v241`, 24.1.0.1) | Install confirmed | Local install; path/file version mapping verified |
 | 2022 R2 (`v222`) | Install confirmed | Registry |
 | 2021 R1 (`AnsysEM21.1`) | Install confirmed | Registry |
 | 2023 R1 (`v231`) | Install confirmed | Registry |
-| 20.1 / 20.2 / 19.0 / 19.2 / 15.0 | Install confirmed | Registry; version mapping added for `AnsysEMxx.y` / `HFSSxx.y` |
+| 20.1 / 20.2 / 19.0 / 19.2 / 15.0 | Install confirmed | Registry; version mapping for `AnsysEMxx.y` / `HFSSxx.y` |
 
-MPI grouping (`mpiexec` → `hydra_pmi_proxy` → `hf3d`): covered by regression tests and validated on live two-machine HFSS runs during development. A live `hf3d` moment was not captured in the latest field diagnostics.
+MPI grouping (`mpiexec` → `hydra_pmi_proxy` → `hf3d`): regression + live two-machine HFSS runs during development.
 
 ## CST Studio Suite
 
 | Versions | Status | Evidence |
 |---|---|---|
-| 2018 / 2019 / 2020 / 2021 / 2022 / 2024 / 2025 | Install confirmed; process names **documented only** | Registry and install directories on the field machines. Only license/DC services were running (`CSTDCMainController_AMD64.exe`, `CSTDCSolverServer_AMD64.exe`, `cstd.exe`, `lmgrd.exe`). No `CST DESIGN ENVIRONMENT_AMD64.exe` or `Solver_*_AMD64.exe` was observed. |
+| 2024 | **Verified** (GUI + solver) | `CST DESIGN ENVIRONMENT_AMD64.exe` → `modeler_AMD64.exe` → `Solver_HF_TD_AMD64.exe`; project `ARRAY10.cst`; group rendered as one row |
+| 2018 / 2019 / 2020 / 2021 / 2022 / 2025 | Install confirmed | Registry and install directories; no live GUI/solver captured |
 
 Notes:
 
-- `CSTDCMainController_AMD64.exe` / `CSTDCSolverServer_AMD64.exe` are distributed-computing services and are deliberately **not** treated as solver workers.
-- `Solver_*_AMD64.exe` is matched as a family; the exact set for a given release still needs one live diagnostic.
+- `modeler_AMD64.exe` is a helper window under the Design Environment, **not** a top-level GUI. The solver is a child of the modeler, so the GUI attribution walks through it to `CST DESIGN ENVIRONMENT_AMD64.exe`.
+- `CSTDCMainController_AMD64.exe` / `CSTDCSolverServer_AMD64.exe` are distributed-computing services and are deliberately not treated as solver workers.
+- `Solver_*_AMD64.exe` is matched as a family.
 
 ## Altair FEKO
 
 | Version | Status | Evidence |
 |---|---|---|
-| 2021.1 | **Verified** (GUI + solver tree) | `cadfeko.exe → runfeko.exe → mpiexec.exe → pmi_proxy.exe → 8× feko_mkl.csv.impi.exe`; model name `array2` taken from `--run-from-gui` |
+| 2021.1 | **Verified** (GUI + solver tree) | `cadfeko.exe → runfeko.exe → mpiexec.exe → pmi_proxy.exe → numerous feko_mkl.csv.impi.exe` (one row); model name `array2` from `--run-from-gui` |
 | 2025 | **Verified** (GUI/version) | `cadfeko.exe` / `postfeko.exe` under `D:\FEKO2025\feko\bin` |
-| 2022.1 / 2020 / 2019.1 / 2018.2 | Install confirmed | Registry and MPI/license services only; no GUI/solve captured |
+| 2022.1 / 2020 / 2019.1 / 2018.2 | Install confirmed | Registry and MPI/license services only |
 
 Notes:
 
 - The solver binary is not always `feko.exe`. FEKO 2021.1 used `feko_mkl.csv.impi.exe`; the rule `^feko_(?!launcher|update).*\.exe$` covers this family while excluding `feko_launcher.exe` and `feko_update.exe`.
-- `postfeko.exe` is a result viewer and is not shown as a task GUI, to avoid one row per plot window.
+- `postfeko.exe` is a result viewer; it is not shown as a task GUI.
+- `-np all` can create dozens of worker processes; they still render as one task with a worker count.
+
+## COMSOL Multiphysics
+
+| Versions | Status | Evidence |
+|---|---|---|
+| 5.x / 6.x | **Documented only** | Rules based on COMSOL documentation: `comsol.exe` (Desktop), `comsolbatch.exe`, `comsolclusterbatch.exe`, `comsolmphserver.exe`, `mpiexec`-launched distributed batches; project files `.mph`; install folders `COMSOLxx` |
+
+Pending field verification on a COMSOL machine (31 is available):
+
+- whether an interactive Desktop solve spawns a separate solver process (and its name) or solves inside `comsol.exe` / `comsolmphserver.exe`;
+- the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
+- whether the command line contains the `.mph` path in each mode.
+
+A diagnostic while COMSOL is solving is enough to finalise the rule.
 
 ## Verified behaviours
 
 | Behaviour | How verified |
 |---|---|
-| One MPI job → one row | Regression + live FEKO 2021.1 (8 workers grouped) |
+| One MPI job → one row | FEKO 2021.1 with dozens of workers; HFSS and CST solver runs |
 | Two concurrent runs with the same project name → two rows | Regression + synthetic real-WMI process tree |
 | Ending one group leaves the other updating | Real-WMI process tree |
-| GUI-only → “no solve” | Local HFSS 2026 R1; field HFSS 2022 R1 and FEKO 2025 |
-| Multiple GUIs → one row each, with uptime | Local 2026 R1 + 2024 R1 simultaneously; field HFSS 2022 R1 multi-instance |
+| GUI-only → “no solve” | HFSS 2026 R1 locally; HFSS 2022 R1 and FEKO 2025 in the field |
+| Multiple GUIs → one row each, with uptime | Local 2026 R1 + 2024 R1; field HFSS 2022 R1 multi-instance |
+| CST solver attributed to the right GUI | Field CST 2024: solver under modeler, attributed to Design Environment |
+| HFSS project fallback | Field HFSS 2022 R1: `hf3d` had only a `.pjt` temp path; project came from `ansysedt` |
 | Sampling failure → sampling error, last rows retained | Regression |
 | Task report parsing, stale, retention, de-duplication | Regression |
 | Report `run.pid` merge | Regression + real WMI + report |
@@ -72,14 +91,16 @@ Notes:
 
 ## Still pending
 
-1. **CST live GUI/solver** — need one diagnostic while CST is open or solving. Confirm `CST DESIGN ENVIRONMENT_AMD64.exe`, the actual `Solver_*_AMD64.exe`, the MPI launcher (`mpiexec.exe` vs `mpiexec.hydra.exe`) and whether the command line carries the `.cst` path.
-2. **HFSS solver moment** — need one diagnostic while `hf3d.exe` is running, to promote HFSS 2022 R1 from GUI-verified to solver-verified.
-3. **Offline run and RDP reconnect** on the target servers.
-4. **Same-project concurrency in the field** — covered synthetically; no deliberate stress test was run on production servers.
+1. **COMSOL live GUI/solver** — one diagnostic on a COMSOL machine.
+2. **Other CST versions** — 2018–2022/2025 solver process names; rule family is likely sufficient, but no live evidence.
+3. **Other HFSS versions** — 2020/2021/2023/2024 solver runs.
+4. **Offline run and RDP reconnect** on the target servers.
+5. **Same-project concurrency in the field** — covered synthetically; no deliberate stress test on production machines.
 
 ## Extending coverage
 
 - Add exact process names to `workers` / `guis` / `launchers` / `engines`.
 - Add a `workerPatterns` regex for process families.
+- Add `workerCommandRegex` when a GUI executable also runs as a solver (COMSOL).
 - Add a `versions` rule for a new install path or file-version scheme.
 - Rebuild or restart the widget; no code change is required.

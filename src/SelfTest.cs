@@ -16,8 +16,11 @@ namespace SimTaskWidget
                 HfssGrouping(log);
                 CstGrouping(log);
                 FekoGrouping(log);
+                CstModelerGui(log);
                 IdleGui(log);
                 ActiveGui(log);
+                HfssGuiProject(log);
+                ComsolGrouping(log);
                 VersionMapping(log);
                 ProjectClues(log);
                 ReportParsing(log);
@@ -137,6 +140,64 @@ namespace SimTaskWidget
             Expect(session.Project == "array2", "FEKO 工程线索应为 array2，实际 " + session.Project);
             Expect(result.IdleGuis.Count == 0, "有求解时 GUI 不应显示为无求解");
             log.WriteLine("PASS FEKO：feko_* 工作进程归并、runfeko/mpiexec 链、工程线索");
+        }
+
+        private static void CstModelerGui(TextWriter log)
+        {
+            string gui = @"C:\Program Files (x86)\CST Studio Suite 2024\AMD64\CST DESIGN ENVIRONMENT_AMD64.exe";
+            string modeler = @"C:\Program Files (x86)\CST Studio Suite 2024\AMD64\modeler_AMD64.exe";
+            string solver = @"C:\Program Files (x86)\CST Studio Suite 2024\AMD64\Solver_HF_TD_AMD64.exe";
+            List<ProcNode> nodes = new List<ProcNode>();
+            nodes.Add(P(100, 1, "cst design environment_amd64.exe", 900, gui,
+                "\"" + gui + "\" \"D:\\cst\\horn.cst\""));
+            nodes.Add(P(120, 100, "modeler_amd64.exe", 1000, modeler,
+                "\"" + modeler + "\" -info:D:\\cst\\horn.cst"));
+            nodes.Add(P(121, 120, "solver_hf_td_amd64.exe", 2000, solver,
+                "\"" + solver + "\" 127.0.0.1:50242:120 \"D:\\cst\\horn.cst\" -procgroup0"));
+            GroupResult result = Grouping.Build(nodes, RuleSet.Defaults(), _now);
+            Expect(result.Sessions.Count == 1, "CST 应识别 1 个求解组");
+            Expect(result.Sessions[0].GuiPid == 100, "CST 求解组应回溯到 Design Environment，而不是 modeler");
+            Expect(result.IdleGuis.Count == 0, "正在求解的 CST 主界面不应再显示无求解");
+            log.WriteLine("PASS CST：solver → modeler → Design Environment 的归属");
+        }
+
+        private static void HfssGuiProject(TextWriter log)
+        {
+            List<ProcNode> nodes = new List<ProcNode>();
+            nodes.Add(P(10, 1, "ansysedt.exe", 900, @"C:\Program Files\AnsysEM\v221\Win64\ansysedt.exe",
+                "\"ansysedt.exe\" \"D:\\p\\FromGui.aedt\""));
+            nodes.Add(P(11, 10, "hfsscomengine.exe", 1000, null, null));
+            nodes.Add(P(42, 11, "hf3d.exe", 2000, @"C:\Program Files\AnsysEM\v221\Win64\hf3d.exe",
+                "12644_117 12644_118 \"C:\\Temp\\hfss_x.pjt/\" -solve_frequency_sweep"));
+            GroupResult result = Grouping.Build(nodes, RuleSet.Defaults(), _now);
+            Expect(result.Sessions.Count == 1, "HFSS 应识别 1 个求解组");
+            Expect(result.Sessions[0].Project == "FromGui.aedt",
+                "hf3d 命令行没有工程时应回退到 GUI 的工程名，实际 " + result.Sessions[0].Project);
+            log.WriteLine("PASS HFSS：工作进程无工程名时回退到 GUI");
+        }
+
+        private static void ComsolGrouping(TextWriter log)
+        {
+            string batch = @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsolbatch.exe";
+            List<ProcNode> nodes = new List<ProcNode>();
+            nodes.Add(P(300, 1, "comsol.exe", 900, @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsol.exe", null));
+            nodes.Add(P(310, 300, "mpiexec.exe", 1000, null, null));
+            for (int i = 0; i < 4; i++)
+                nodes.Add(P(311 + i, 310, "comsolbatch.exe", 2000 + i, batch,
+                    "\"" + batch + "\" -inputfile \"D:\\comsol\\model.mph\" -np 4"));
+            GroupResult result = Grouping.Build(nodes, RuleSet.Defaults(), _now);
+            Expect(result.Sessions.Count == 1, "COMSOL batch 应识别 1 个求解组");
+            Expect(result.Sessions[0].Workers.Count == 4, "COMSOL MPI 应归并 4 个 comsolbatch 进程");
+            Expect(result.Sessions[0].Version == "6.2", "COMSOL 版本应为 6.2，实际 " + result.Sessions[0].Version);
+            Expect(result.Sessions[0].Project == "model.mph", "COMSOL 工程应为 model.mph，实际 " + result.Sessions[0].Project);
+
+            List<ProcNode> guiRunner = new List<ProcNode>();
+            guiRunner.Add(P(320, 1, "comsol.exe", 900, @"C:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64\comsol.exe",
+                "\"comsol.exe\" -inputfile \"D:\\comsol\\gui.mph\""));
+            GroupResult gui = Grouping.Build(guiRunner, RuleSet.Defaults(), _now);
+            Expect(gui.Sessions.Count == 1 && gui.IdleGuis.Count == 0,
+                "带 -inputfile 的 comsol.exe 应算求解而不是空闲界面");
+            log.WriteLine("PASS COMSOL：comsolbatch MPI 归并、GUI 命令行求解、版本/工程");
         }
 
         private static void IdleGui(TextWriter log)

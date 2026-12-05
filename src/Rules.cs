@@ -78,6 +78,8 @@ namespace SimTaskWidget
         public string[] Guis = new string[0];
         public string[] Workers = new string[0];
         public Regex[] WorkerPatterns = new Regex[0];
+        public string WorkerCommandRegex;
+        public Regex WorkerCommandRe;
         public string[] Launchers = new string[0];
         public string[] Engines = new string[0];
         public string[] ProjectExtensions = new string[0];
@@ -94,6 +96,13 @@ namespace SimTaskWidget
             for (int i = 0; i < WorkerPatterns.Length; i++)
                 if (WorkerPatterns[i].IsMatch(name)) return true;
             return false;
+        }
+
+        public bool IsWorkerProcess(ProcNode node)
+        {
+            if (IsWorker(node.Name)) return true;
+            return IsGui(node.Name) && WorkerCommandRe != null &&
+                   !String.IsNullOrEmpty(node.CommandLine) && WorkerCommandRe.IsMatch(node.CommandLine);
         }
 
         public bool IsGui(string name) { return Contains(Guis, name); }
@@ -178,6 +187,7 @@ namespace SimTaskWidget
                 t.ProjectExtensions = J.StrArray(o, "projectExtensions");
                 t.ProjectRegex = J.Str(o, "projectRegex", null);
                 t.ProjectAltRegex = J.Str(o, "projectAltRegex", null);
+                t.WorkerCommandRegex = J.Str(o, "workerCommandRegex", null);
                 t.GroupByParent = J.Bool(o, "groupByParent", false);
                 List<Regex> workerPatterns = new List<Regex>();
                 ArrayList patterns = J.Arr(Get(o, "workerPatterns"));
@@ -232,6 +242,11 @@ namespace SimTaskWidget
                     try { t.ProjectAltRe = new Regex(t.ProjectAltRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
                     catch (ArgumentException) { t.ProjectAltRe = null; }
                 }
+                if (!String.IsNullOrEmpty(t.WorkerCommandRegex))
+                {
+                    try { t.WorkerCommandRe = new Regex(t.WorkerCommandRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
+                    catch (ArgumentException) { t.WorkerCommandRe = null; }
+                }
                 if (t.Workers.Length > 0) set.Tools.Add(t);
             }
             return set;
@@ -275,6 +290,7 @@ namespace SimTaskWidget
             set.Tools.Add(Hfss());
             set.Tools.Add(Cst());
             set.Tools.Add(Feko());
+            set.Tools.Add(Comsol());
             foreach (ToolRule tool in set.Tools)
                 if (tool.ProjectRe == null && tool.ProjectExtensions.Length > 0)
                     tool.ProjectRe = BuildProjectRegex(tool.ProjectExtensions);
@@ -324,7 +340,7 @@ namespace SimTaskWidget
             t.Id = "cst";
             t.Label = "CST";
             t.Guis = new string[] {
-                "cst design environment_amd64.exe", "cst design environment.exe", "modeler_amd64.exe"
+                "cst design environment_amd64.exe", "cst design environment.exe"
             };
             t.Workers = new string[] {
                 "solver_hf_td_amd64.exe", "solver_hf_tet_fd_amd64.exe", "solver_hf_hex_fd_amd64.exe",
@@ -363,6 +379,27 @@ namespace SimTaskWidget
                 V("path", @"(?i)Altair\\(20\d\d(?:\.\d+)?)", "{1}", null, null),
                 V("path", @"(?i)FEKO[^\\/]*?(20\d\d(?:\.\d+)?)", "{1}", null, null),
                 V("file", @"^(20\d\d(?:\.\d+)?)", "{1}", null, null)
+            };
+            return t;
+        }
+
+        private static ToolRule Comsol()
+        {
+            ToolRule t = new ToolRule();
+            t.Id = "comsol";
+            t.Label = "COMSOL";
+            t.Guis = new string[] { "comsol.exe" };
+            t.Workers = new string[] { "comsolbatch.exe", "comsolclusterbatch.exe" };
+            t.WorkerCommandRegex = @"(?i)(?:^|\s)(?:-inputfile|-batch|-study|-np|--mpi|-mode)\b";
+            t.WorkerCommandRe = new Regex(t.WorkerCommandRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            t.Launchers = new string[] { "mpiexec.exe", "mpirun.exe", "mpiexec.hydra.exe" };
+            t.Engines = new string[0];
+            t.ProjectExtensions = new string[] { ".mph" };
+            t.Versions = new VersionRule[] {
+                V("path", @"(?i)COMSOL(\d{2})", null,
+                  new string[] { "50", "51", "52", "53", "54", "55", "56", "60", "61", "62", "63", "64", "65" },
+                  new string[] { "5.0", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "6.0", "6.1", "6.2", "6.3", "6.4", "6.5" }),
+                V("file", @"^(\d+)\.(\d+)", "{1}.{2}", null, null)
             };
             return t;
         }
