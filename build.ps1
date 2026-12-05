@@ -8,8 +8,12 @@ if (-not (Test-Path $csc)) {
 if (-not (Test-Path $csc)) { throw 'csc.exe from .NET Framework 4.x not found' }
 
 $outDir = Join-Path $root 'dist\SimTaskWidget'
-if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
-New-Item -ItemType Directory -Path $outDir | Out-Null
+if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir | Out-Null }
+# The dist folder doubles as the run directory: keep reports/ and diagnostics/.
+foreach ($name in @('SimTaskWidget.exe', 'SimTaskWidgetTests.exe', 'REVIEW-REQUEST.md')) {
+    $stale = Join-Path $outDir $name
+    if (Test-Path $stale) { Remove-Item $stale -Force -ErrorAction SilentlyContinue }
+}
 
 $src = @(Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach-Object { $_.FullName })
 $refs = @(

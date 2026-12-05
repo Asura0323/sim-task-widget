@@ -20,6 +20,7 @@ namespace SimTaskWidget
     internal static class Grouping
     {
         private static readonly Dictionary<string, string> FileVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object FileVersionsLock = new object();
 
         public static GroupResult Build(IList<ProcNode> nodes, RuleSet rules, long nowMs)
         {
@@ -191,21 +192,24 @@ namespace SimTaskWidget
         internal static string FileVersion(string path)
         {
             if (String.IsNullOrEmpty(path)) return null;
-            string cached;
-            if (FileVersions.TryGetValue(path, out cached)) return cached;
-            string value = null;
-            try
+            lock (FileVersionsLock)
             {
-                if (File.Exists(path))
+                string cached;
+                if (FileVersions.TryGetValue(path, out cached)) return cached;
+                string value = null;
+                try
                 {
-                    FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
-                    value = info.FileVersion;
-                    if (String.IsNullOrEmpty(value)) value = info.ProductVersion;
+                    if (File.Exists(path))
+                    {
+                        FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                        value = info.FileVersion;
+                        if (String.IsNullOrEmpty(value)) value = info.ProductVersion;
+                    }
                 }
+                catch (Exception) { }
+                FileVersions[path] = value;
+                return value;
             }
-            catch (Exception) { }
-            FileVersions[path] = value;
-            return value;
         }
     }
 }

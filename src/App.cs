@@ -24,6 +24,7 @@ namespace SimTaskWidget
         private readonly System.Windows.Forms.Timer _timer;
         private readonly bool _demo;
         private Icon _icon;
+        private int _diagnosing;
         private Snapshot _demoSnapshot;
         private bool _exiting;
 
@@ -213,6 +214,7 @@ namespace SimTaskWidget
 
         private void RunDiagnose()
         {
+            if (Interlocked.Exchange(ref _diagnosing, 1) == 1) return;
             Cursor.Current = Cursors.WaitCursor;
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -225,6 +227,7 @@ namespace SimTaskWidget
                 {
                     _widget.BeginInvoke(new Action(delegate
                     {
+                        Interlocked.Exchange(ref _diagnosing, 0);
                         Cursor.Current = Cursors.Default;
                         if (!String.IsNullOrEmpty(error))
                             MessageBox.Show("采集诊断失败：" + error, "仿真任务悬浮窗", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -235,7 +238,7 @@ namespace SimTaskWidget
                         }
                     }));
                 }
-                catch (Exception) { }
+                catch (Exception) { Interlocked.Exchange(ref _diagnosing, 0); }
             });
         }
 
