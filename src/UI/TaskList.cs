@@ -25,8 +25,8 @@ namespace SimTaskWidget.UI
         private long _now;
         private int _scroll;
         private float _scale = 1f;
-        private int _idleWarnHours = 8;
-        private int _idleHotHours = 24;
+        private int _idleWarnHours = 48;
+        private int _idleHotHours = 168;
         private int _hover = -1;
         private bool _barDrag;
         private int _barDragY;

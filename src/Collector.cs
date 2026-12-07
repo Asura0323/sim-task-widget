@@ -27,6 +27,8 @@ namespace SimTaskWidget
         private readonly Dictionary<int, CmdCache> _cmdCache = new Dictionary<int, CmdCache>();
         private readonly ComsolCpuTracker _comsolCpu = new ComsolCpuTracker();
         private readonly Dictionary<int, long> _lastGuiActive = new Dictionary<int, long>();
+        private readonly Dictionary<string, long> _savedGuiActive;
+        private long _lastActivitySave;
 
         private sealed class CmdCache
         {
@@ -61,6 +63,7 @@ namespace SimTaskWidget
         {
             _config = config;
             _rules = rules;
+            _savedGuiActive = GuiActivityStore.Load();
         }
 
         /// <summary>
@@ -160,6 +163,9 @@ namespace SimTaskWidget
                 _thread = null;
                 if (thread != null) thread.Join(2000);
             }
+            Snapshot latest;
+            lock (_gate) { latest = _latest; }
+            GuiActivityStore.Save(latest);
         }
 
         private void Loop()
@@ -182,9 +188,14 @@ namespace SimTaskWidget
                     Snapshot previous;
                     lock (_gate) { previous = _latest; }
                     List<ComsolCpuHit> cpuHits = UpdateComsolCpu(nodes, started);
-                    Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits, _lastGuiActive);
+                    Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits, _lastGuiActive, _savedGuiActive);
                     snapshot.Seq = Interlocked.Increment(ref _seq);
                     lock (_gate) { _latest = snapshot; }
+                    if (started - _lastActivitySave >= 30000)
+                    {
+                        GuiActivityStore.Save(snapshot);
+                        _lastActivitySave = started;
+                    }
 
                     int interval = _rules.ScanIntervalMs;
                     if (snapshot.Rows.Count == 0) interval = _rules.IdleIntervalMs;
@@ -224,7 +235,8 @@ namespace SimTaskWidget
         internal static Snapshot Compose(IList<ProcNode> nodes, string scanError, RuleSet rules,
                                          QueueReadResult queue, long nowMs, Snapshot previous,
                                          IList<ComsolCpuHit> comsolCpuHits = null,
-                                         IDictionary<int, long> guiActivity = null)
+                                         IDictionary<int, long> guiActivity = null,
+                                         IDictionary<string, long> savedGuiActivity = null)
         {
             Snapshot snapshot = new Snapshot();
             snapshot.AtMs = nowMs;
@@ -244,7 +256,7 @@ namespace SimTaskWidget
                 if (queue != null) MergeReports(rows, sessions, queue.Reports, rules, nowMs);
                 AddComsolLogs(rows, sessions, snapshot.IdleGuis, nodes, rules, nowMs);
                 AddComsolCpuRows(rows, sessions, snapshot.IdleGuis, comsolCpuHits, rules, nowMs);
-                ApplyGuiActivity(snapshot, sessions, rows, guiActivity, nowMs);
+                ApplyGuiActivity(snapshot, sessions, rows, guiActivity, savedGuiActivity, nowMs);
                 snapshot.Ok = true;
                 snapshot.LastOkAtMs = nowMs;
             }
@@ -326,7 +338,8 @@ namespace SimTaskWidget
         }
 
         private static void ApplyGuiActivity(Snapshot snapshot, List<SessionInfo> sessions,
-                                             List<TaskRow> rows, IDictionary<int, long> activity, long nowMs)
+                                             List<TaskRow> rows, IDictionary<int, long> activity,
+                                             IDictionary<string, long> saved, long nowMs)
         {
             if (activity == null) return;
             foreach (SessionInfo session in sessions)
@@ -338,8 +351,12 @@ namespace SimTaskWidget
             }
             foreach (GuiInfo gui in snapshot.IdleGuis)
             {
-                long last;
+                long last = 0;
                 if (activity.TryGetValue(gui.Pid, out last) && last > 0 && last <= nowMs && last >= gui.StartedMs)
+                    gui.IdleSinceMs = last;
+                else if (saved != null &&
+                         saved.TryGetValue(GuiActivityStore.Key(gui.Pid, gui.StartedMs), out last) &&
+                         last > 0 && last <= nowMs && last >= gui.StartedMs)
                     gui.IdleSinceMs = last;
                 else
                     gui.IdleSinceMs = gui.StartedMs;

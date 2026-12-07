@@ -137,7 +137,7 @@ namespace SimTaskWidget
             text.AppendLine("== 诊断完成 ==");
             text.AppendLine("请把本文件发回给协助方；文件只包含本机已安装软件与进程信息，不含口令或求解结果。");
 
-            string path = Path.Combine(OutputDirectory, "inspect-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+            string path = Path.Combine(OutputDirectory, "inspect-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".txt");
             File.WriteAllText(path, text.ToString(), new UTF8Encoding(true));
             return path;
         }
@@ -365,6 +365,8 @@ namespace SimTaskWidget
                 QueueReadResult queue = QueueSource.Read(config.ReportsDirectory);
                 Snapshot snapshot = Collector.Compose(nodes, null, rules, queue, Collector.NowMs, null);
                 text.AppendLine("== 诊断计算行（根据本次进程树）==");
+                if (snapshot.Rows.Count == 0 && snapshot.IdleGuis.Count == 0)
+                    text.AppendLine("（无行）");
                 foreach (TaskRow row in snapshot.Rows)
                     text.AppendLine("[行] " + (row.Status ?? "") + " | " + (row.Tool ?? "") + " " + (row.Version ?? "") +
                                     " | title=" + Dash(row.Title) + " | project=" + Dash(row.Project) +
@@ -413,7 +415,7 @@ namespace SimTaskWidget
 
         private static string TimeText(long ms)
         {
-            if (ms <= 0) return "?";
+            if (ms <= 0) return "（未知）";
             return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
                 .AddMilliseconds(ms).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
         }

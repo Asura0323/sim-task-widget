@@ -22,7 +22,7 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 
 - 紧凑态“求解 N · 计算 C · 排队 M · 空闲 K”，单击展开。
 - 展开后显示：软件、版本、工程名或组 PID、状态、运行时长、最近采样、进度。
-- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID、“已开 X 天 Y 小时”和“闲置 X”；闲置从最后一次求解活动算起，**闲置 2 天变橙、7 天变红**（`idleWarnHours` / `idleHotHours`）。刚跑完的长任务不会立刻标红。
+- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID、“已开 X 天 Y 小时”和“闲置 X”；闲置从最后一次求解活动算起，**闲置 2 天变橙、7 天变红**（`idleWarnHours` / `idleHotHours`）。刚跑完的长任务不会立刻标红；最后活动时间跨悬浮窗重启保留。
 - 拖动、置顶开关、托盘恢复、滚动、DPI 缩放、RDP 会话事件重申置顶。
 - 只读：Toolhelp 进程快照，WMI 仅补候选命令行；不干预求解器。
 - 任务回报可选：排队、进度、结果、过期提示、完成保留期。
@@ -54,7 +54,7 @@ reports\                              可选的任务回报目录（在 exe 旁�
 
 exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`；需要换目录可设环境变量 `SIMTASKWIDGET_REPORTS`。
 
-空闲 GUI 提醒阈值在 `config.xml`：`idleWarnHours`（默认 48，即 2 天）、`idleHotHours`（默认 168，即 7 天），设为 0 可关闭对应级别。
+空闲 GUI 提醒阈值在 `config.xml`：`idleWarnHours`（默认 48，即 2 天）、`idleHotHours`（默认 168，即 7 天），设为 0 可关闭对应级别。旧 8/24 默认只迁移一次，记录为 `idleConfigVersion=2`；之后手动设 8/24 会保留。
 
 ## 识别规则
 

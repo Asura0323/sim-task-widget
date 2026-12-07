@@ -28,7 +28,7 @@ This tool fills that gap with three pieces:
 
 - Compact mode: `求解 N · 计算 C · 排队 M · 空闲 K` (confirmed solve / CPU-inferred / queued / idle GUI counters); click to expand.
 - Expanded list: software, version, project or group PID, status, runtime, last sample, progress.
-- One row per idle GUI with project name, GUI PID, how long the GUI has been open, and **how long it has been idle since the last solve**. Idle for 2 days turns orange, 7 days turns red (`idleWarnHours` / `idleHotHours` in the config); a long solve that just finished is not flagged immediately.
+- One row per idle GUI with project name, GUI PID, how long the GUI has been open, and **how long it has been idle since the last solve**. Idle for 2 days turns orange, 7 days turns red (`idleWarnHours` / `idleHotHours` in the config); a long solve that just finished is not flagged immediately. The last-activity time is persisted across widget restarts.
 - Draggable, topmost toggle, tray restore, scrolling, 100–200% DPI, RDP session re-assert.
 - Read-only: Toolhelp process snapshot with a WMI command-line fallback; no solver interaction.
 - Optional task reports: queue, progress, results, stale detection.
@@ -60,7 +60,7 @@ reports\                              optional JSON task reports (beside the exe
 
 If the executable directory is not writable, the reports directory falls back to `%LOCALAPPDATA%\SimTaskWidget\reports`. Set `SIMTASKWIDGET_REPORTS` to use a different directory.
 
-Idle-GUI warning thresholds live in `config.xml`: `idleWarnHours` (default 48 = 2 days) and `idleHotHours` (default 168 = 7 days). Set either to 0 to disable that level.
+Idle-GUI warning thresholds live in `config.xml`: `idleWarnHours` (default 48 = 2 days) and `idleHotHours` (default 168 = 7 days). Set either to 0 to disable that level. The one-time migration of the old 8/24 defaults is recorded as `idleConfigVersion=2`; after that an explicit 8/24 is respected.
 
 ## How tasks are discovered
 

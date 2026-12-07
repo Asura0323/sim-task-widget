@@ -342,7 +342,14 @@ namespace SimTaskWidget
             Expect(stopped.IdleGuis.Count == 1, "求解结束后应回到空闲 GUI");
             Expect(stopped.IdleGuis[0].IdleSinceMs == t1,
                 "空闲计时应从最后一次求解活动开始，实际 " + stopped.IdleGuis[0].IdleSinceMs);
-            log.WriteLine("PASS 空闲计时：任务结束后从最后一次活动起算");
+
+            Dictionary<string, long> saved = new Dictionary<string, long>();
+            saved[GuiActivityStore.Key(10, 900)] = t1;
+            Snapshot restarted = Collector.Compose(idle, null, rules, null, t2, null, null,
+                new Dictionary<int, long>(), saved);
+            Expect(restarted.IdleGuis[0].IdleSinceMs == t1,
+                "悬浮窗重启后应从持久化的最后活动时间继续，实际 " + restarted.IdleGuis[0].IdleSinceMs);
+            log.WriteLine("PASS 空闲计时：任务结束后从最后一次活动起算，重启后保持");
         }
 
         private static void DiagnosticSnapshot(TextWriter log)

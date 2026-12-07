@@ -11,6 +11,7 @@
 - Adaptive sampling: 3.5 s while tasks run, 5 s when idle, 7 s above 95% CPU (configurable).
 - Cap the expanded window to the screen working area; long task lists scroll.
 - Code-review fixes: dedupe candidate PIDs and keep small-worker command lines; stop treating `comsol.exe -np N` as a solve; debounce the CPU row and count it as “计算” instead of “求解”; expire zombie reports; validate COMSOL log PIDs; keep `workerPatterns`-only tools; clean the dist doc set; add COMSOL to diagnostics; support negative window coordinates; run the tray diagnostic off the UI thread.
+- Persist idle-GUI last activity across restarts; make the 8/24 → 48/168 migration one-time (`idleConfigVersion`); polish diagnostic empty-row/unknown-time output and filenames.
 
 ## 0.1.0 — 2026-12-05
 

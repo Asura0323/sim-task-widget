@@ -17,6 +17,7 @@ namespace SimTaskWidget
         public bool DebugLog = false;
         public int IdleWarnHours = 48;
         public int IdleHotHours = 168;
+        public int IdleConfigVersion = 2;
         public string ReportsDirectory;
 
         public static string DirectoryPath
@@ -79,15 +80,23 @@ namespace SimTaskWidget
                 c.DebugLog = GetBool(root, "debugLog", c.DebugLog);
                 c.IdleWarnHours = GetInt(root, "idleWarnHours", c.IdleWarnHours);
                 c.IdleHotHours = GetInt(root, "idleHotHours", c.IdleHotHours);
-                // Migrate v0.1.x defaults (8/24); they predate the idle-since-solve metric.
-                if (c.IdleWarnHours == 8 && c.IdleHotHours == 24)
+                c.IdleConfigVersion = GetInt(root, "idleConfigVersion", 1);
+                bool migrated = false;
+                // Migrate v0.1.x defaults (8/24) once; a later explicit 8/24 is respected.
+                if (c.IdleConfigVersion < 2)
                 {
-                    c.IdleWarnHours = 48;
-                    c.IdleHotHours = 168;
+                    if (c.IdleWarnHours == 8 && c.IdleHotHours == 24)
+                    {
+                        c.IdleWarnHours = 48;
+                        c.IdleHotHours = 168;
+                    }
+                    c.IdleConfigVersion = 2;
+                    migrated = true;
                 }
                 if (c.IdleWarnHours < 0) c.IdleWarnHours = 0;
                 if (c.IdleHotHours < 0) c.IdleHotHours = 0;
                 if (c.IdleHotHours > 0 && c.IdleHotHours < c.IdleWarnHours) c.IdleHotHours = c.IdleWarnHours;
+                if (migrated) c.Save();
             }
             catch (Exception) { }
             return c;
@@ -107,7 +116,8 @@ namespace SimTaskWidget
                     new XElement("showIdleGuis", ShowIdleGuis),
                     new XElement("debugLog", DebugLog),
                     new XElement("idleWarnHours", IdleWarnHours),
-                    new XElement("idleHotHours", IdleHotHours));
+                    new XElement("idleHotHours", IdleHotHours),
+                    new XElement("idleConfigVersion", IdleConfigVersion));
                 root.Save(FilePath);
             }
             catch (Exception) { }
