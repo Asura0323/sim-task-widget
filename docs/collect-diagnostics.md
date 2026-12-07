@@ -18,6 +18,7 @@ The diagnostic is the fastest way to add a new solver version or fix a missed pr
 - The active recognition rules.
 - A process snapshot: name, PID, parent PID, start time, executable path, command line and file version for simulation-related processes; a plain PID/parent/name list for all processes.
 - Processes that appeared during the sampling window.
+- A per-process CPU delta for simulation-related processes (helps tell an active solve from a leftover process).
 - Discovered solver groups with **GUI PID, group key, leader/worker PIDs and project**.
 - The running widget's rows and idle GUIs (tray capture), or computed rows (standalone): key, tool/version, title, project, group, GUI PID, PIDs, source, stale.
 - Hints when one GUI PID maps to multiple rows, or when rows have an empty project name.

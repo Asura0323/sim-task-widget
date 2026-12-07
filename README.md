@@ -147,7 +147,7 @@ See [VERSION-COVERAGE.md](VERSION-COVERAGE.md) for what has actually been observ
 - `SimTaskWidget.exe --check` — print the current recognition result once, no window.
 - `SimTaskWidget.exe --demo` — show the UI with fake data.
 
-The diagnostic contains OS/runtime/DPI/RDP state, installed CST/FEKO/Ansys/Altair/COMSOL registry entries, the active rules, a process snapshot with command lines and file versions, discovered groups (with GUI PID and group key), row/idle snapshots, host name/user/IP, and the report directory listing. It contains no project file contents, solver results or credentials. Review it before sharing publicly.
+The diagnostic contains OS/runtime/DPI/RDP state, installed CST/FEKO/Ansys/Altair/COMSOL registry entries, the active rules, a process snapshot with command lines and file versions, per-process CPU deltas, discovered groups (with GUI PID and group key), row/idle snapshots, host name/user/IP, and the report directory listing. It contains no project file contents, solver results or credentials. Review it before sharing publicly.
 
 ## Build
 

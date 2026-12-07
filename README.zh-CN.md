@@ -122,7 +122,7 @@ COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没�
 - `--check`：打印一次识别结果，不显示窗口。
 - `--demo`：假数据演示界面。
 
-诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair/COMSOL 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组（含 GUI PID/组 key）、当前行/空闲 GUI、回报目录清单，以及主机名/用户名/IP。不含工程文件内容、求解结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
+诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair/COMSOL 注册表项、当前规则、进程快照（含命令行与文件版本）、进程 CPU 增量、发现的求解组（含 GUI PID/组 key）、当前行/空闲 GUI、回报目录清单，以及主机名/用户名/IP。不含工程文件内容、求解结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
 
 ## 构建
 

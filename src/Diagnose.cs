@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -57,6 +58,10 @@ namespace SimTaskWidget
             text.AppendLine();
 
             Dictionary<int, ProcNode> seen = new Dictionary<int, ProcNode>();
+            Dictionary<int, ProcNode> latestInteresting = new Dictionary<int, ProcNode>();
+            Dictionary<int, long> firstCpu = new Dictionary<int, long>();
+            Dictionary<int, long> firstCpuAt = new Dictionary<int, long>();
+            Stopwatch clock = Stopwatch.StartNew();
             HashSet<string> printedGroups = new HashSet<string>(StringComparer.Ordinal);
             List<ProcNode> firstSample = null;
             long deadline = Environment.TickCount + seconds * 1000L;
@@ -97,6 +102,16 @@ namespace SimTaskWidget
                         if (!String.IsNullOrEmpty(version)) text.AppendLine("     文件版本：" + version);
                     }
                 }
+                foreach (ProcNode node in nodes)
+                {
+                    if (!IsInteresting(node, rules)) continue;
+                    if (!firstCpu.ContainsKey(node.Id))
+                    {
+                        firstCpu[node.Id] = node.CpuMs;
+                        firstCpuAt[node.Id] = clock.ElapsedMilliseconds;
+                    }
+                    latestInteresting[node.Id] = node;
+                }
                 GroupResult groups = Grouping.Build(nodes, rules, Collector.NowMs);
                 foreach (SessionInfo session in groups.Sessions)
                 {
@@ -117,6 +132,7 @@ namespace SimTaskWidget
                 Thread.Sleep(2000);
             } while (seconds > 0);
 
+            AppendCpuUsage(text, latestInteresting, firstCpu, firstCpuAt, clock.ElapsedMilliseconds);
             if (current == null) AppendComputedState(text, rules, config, firstSample);
 
             text.AppendLine();
@@ -354,6 +370,31 @@ namespace SimTaskWidget
                                 " | 闲置起点=" + TimeText(gui.IdleSinceMs));
             }
             AppendRowHints(text, snapshot.Rows);
+            text.AppendLine();
+        }
+
+        private static void AppendCpuUsage(StringBuilder text, Dictionary<int, ProcNode> latest,
+                                           Dictionary<int, long> firstCpu, Dictionary<int, long> firstAt, long nowMs)
+        {
+            text.AppendLine("== 进程 CPU（采样窗口）==");
+            if (latest.Count == 0)
+            {
+                text.AppendLine("（采样窗口内没有仿真相关进程）");
+                text.AppendLine();
+                return;
+            }
+            foreach (KeyValuePair<int, ProcNode> pair in latest)
+            {
+                long first;
+                long at;
+                if (!firstCpu.TryGetValue(pair.Key, out first) || !firstAt.TryGetValue(pair.Key, out at)) continue;
+                long wall = Math.Max(1, nowMs - at);
+                long cpu = Math.Max(0, pair.Value.CpuMs - first);
+                double percent = cpu * 100.0 / (wall * (double)Environment.ProcessorCount);
+                text.AppendLine("PID " + pair.Key + " " + pair.Value.Name +
+                                " CPU +" + cpu + " ms / " + wall + " ms = " +
+                                percent.ToString("0.0", CultureInfo.InvariantCulture) + "%");
+            }
             text.AppendLine();
         }
 
