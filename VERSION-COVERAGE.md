@@ -69,7 +69,7 @@ Remaining COMSOL field checks:
 
 - the exact process tree for `comsolbatch.exe -np N` and `mpiexec -n N comsolclusterbatch.exe`;
 - whether the command line contains the `.mph` path in each mode;
-- CPU threshold calibration on other machines: the 31 run used the earlier 20% default; the current default is 10%, so re-check on 31 and on low-core machines.
+- CPU threshold calibration on other machines: the 31 run used the earlier 20% default; the current default 10% was then checked on 31 (user confirmed it is suitable). Low-core machines may still need a higher `comsolCpuPercent`.
 
 COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solverlog_*.log` on some configurations; the tool treats a recently written log as “solving”, parses `Current Progress: N %`, and takes the `.mph` path from the log. On 31 a normal-project solve produced no solver log, so the sustained-CPU fallback is the active path there (`comsolCpuPercent` default 10%, `comsolCpuSamples`, `comsolCpuColdSamples`, labelled “计算中”). Still pending: tune the threshold on other COMSOL machines, and verify the `comsolbatch -np` / `mpiexec` trees.
 
@@ -84,6 +84,8 @@ COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solve
 | Multiple GUIs → one row each, with uptime | Local 2026 R1 + 2024 R1; field HFSS 2022 R1 multi-instance |
 | CST solver attributed to the right GUI | Field CST 2024: solver under modeler, attributed to Design Environment |
 | HFSS project fallback | Field HFSS 2022 R1: `hf3d` had only a `.pjt` temp path; project came from `ansysedt` |
+| COMSOL `-np N` desktop stays idle | Field 31: `comsol.exe -np 4` → idle “已打开 / 无求解”, then “计算中” when Compute starts |
+| Idle time survives widget restart | Regression + field 31: after a solve, restart shows a fresh idle time, not the GUI's total age |
 | Sampling failure → sampling error, last rows retained | Regression |
 | Task report parsing, stale, retention, de-duplication | Regression |
 | Report `run.pid` merge | Regression + real WMI + report |

@@ -141,7 +141,7 @@ build.cmd
 - **CST**：2024 的 GUI/求解链现场实测（Design Environment → modeler → Solver_HF_TD）；其他版本基于安装清单，标待实测。
 - 跨用户进程可能读不到命令行/路径，降级为组 PID/版本未知。
 - 悬浮窗为不透明窗口：部分远程/虚拟桌面会丢弃运行期置顶标记，改为创建期置顶 + 每 0.5 秒重申。
-- **COMSOL**：6.0 GUI/版本和同进程求解（CPU 兜底“计算中”）已在 31（Windows 10、RDP、125% DPI）实测；该机没有生成 solver log，日志路径保留给开启了日志的配置。batch/MPI 规则基于文档。
+- **COMSOL**：6.0 GUI/版本和同进程求解（CPU 兜底“计算中”）已在 31（Windows 10、RDP、125% DPI）实测；该机没有生成 solver log，日志路径保留给开启了日志的配置。10% 的 CPU 阈值在 31 上确认合适。batch/MPI 规则基于文档。
 - CST/HFSS/FEKO 的求解日志不解析；排队/进度依赖任务回报（COMSOL 仅用 solver log 做运行/进度信号）。
 - 展开高度按当前屏幕工作区封顶，任务多时滚动，不会超出屏幕。
 - 界面目前为中文。

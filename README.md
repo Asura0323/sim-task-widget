@@ -184,7 +184,7 @@ tests/              test entry point and process-tree fixture builder
 - **CST**: 2024 GUI/solver verified in the field (`Design Environment → modeler → Solver_HF_TD`); other versions are based on install manifests and are marked pending.
 - Cross-user processes may hide command lines and paths; the tool degrades to group PID / unknown version instead of dropping the task.
 - The widget window is opaque: some remote/virtual desktops drop topmost flags at runtime, so the window is topmost at creation and re-asserts every 0.5 s instead of using per-pixel transparency.
-- **COMSOL**: 6.0 GUI/version and in-process solve (CPU fallback, “计算中”) verified on a Windows 10 RDP session; no solver log was produced on that machine, so the log path remains a bonus for configurations that enable it. Batch/MPI rules are based on documentation.
+- **COMSOL**: 6.0 GUI/version and in-process solve (CPU fallback, “计算中”) verified on a Windows 10 RDP session; no solver log was produced on that machine, so the log path remains a bonus for configurations that enable it. The 10% CPU threshold was checked on 31 and judged suitable. Batch/MPI rules are based on documentation.
 - CST/HFSS/FEKO solver logs are not parsed; queue/progress/results come from task reports (COMSOL uses its solver log only as a running/progress signal).
 - Expanded height is capped to the current screen's working area; extra rows scroll instead of growing past the screen.
 - UI labels are currently Chinese; the code uses UTF-8 strings and a `label` field per tool for localisation.
