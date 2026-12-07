@@ -256,6 +256,7 @@ namespace SimTaskWidget
                 if (queue != null) MergeReports(rows, sessions, queue.Reports, rules, nowMs);
                 AddComsolLogs(rows, sessions, snapshot.IdleGuis, nodes, rules, nowMs);
                 AddComsolCpuRows(rows, sessions, snapshot.IdleGuis, comsolCpuHits, rules, nowMs);
+                ApplyIdleProjects(snapshot, nodes, rules);
                 ApplyGuiActivity(snapshot, sessions, rows, guiActivity, savedGuiActivity, nowMs);
                 snapshot.Ok = true;
                 snapshot.LastOkAtMs = nowMs;
@@ -334,6 +335,24 @@ namespace SimTaskWidget
                 rows.Add(row);
                 for (int i = idle.Count - 1; i >= 0; i--)
                     if (idle[i].Pid == pid) idle.RemoveAt(i);
+            }
+        }
+
+        private static void ApplyIdleProjects(Snapshot snapshot, IList<ProcNode> nodes, RuleSet rules)
+        {
+            if (snapshot == null || nodes == null) return;
+            foreach (GuiInfo gui in snapshot.IdleGuis)
+            {
+                if (!String.IsNullOrEmpty(gui.Project)) continue;
+                ToolRule tool = null;
+                foreach (ToolRule candidate in rules.Tools)
+                    if (candidate.Id == gui.ToolId) { tool = candidate; break; }
+                if (tool == null) continue;
+                ProcNode node = null;
+                foreach (ProcNode candidate in nodes)
+                    if (candidate.Id == gui.Pid) { node = candidate; break; }
+                if (node == null) continue;
+                gui.Project = Grouping.ProjectName(tool, node) ?? Grouping.WindowProject(tool, node);
             }
         }
 

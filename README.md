@@ -28,7 +28,7 @@ This tool fills that gap with three pieces:
 
 - Compact mode: `求解 N · 计算 C · 排队 M · 空闲 K` (confirmed solve / CPU-inferred / queued / idle GUI counters); click to expand.
 - Expanded list: software, version, project or group PID, status, runtime, last sample, progress.
-- One row per idle GUI with project name, GUI PID, how long the GUI has been open, and **how long it has been idle since the last solve**. Idle for 2 days turns orange, 7 days turns red (`idleWarnHours` / `idleHotHours` in the config); a long solve that just finished is not flagged immediately. The last-activity time is persisted across widget restarts.
+- One row per idle GUI with project name, GUI PID, how long the GUI has been open, and **how long it has been idle since the last solve**. The project name comes from the GUI command line, or from the window title when the command line has no model (common for COMSOL Desktop). Idle for 2 days turns orange, 7 days turns red (`idleWarnHours` / `idleHotHours` in the config); a long solve that just finished is not flagged immediately. The last-activity time is persisted across widget restarts.
 - Draggable, topmost toggle, tray restore, scrolling, 100–200% DPI, RDP session re-assert.
 - Read-only: Toolhelp process snapshot with a WMI command-line fallback; no solver interaction.
 - Optional task reports: queue, progress, results, stale detection.

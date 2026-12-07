@@ -60,6 +60,7 @@ namespace SimTaskWidget
     internal sealed class GuiInfo
     {
         public string Tool;
+        public string ToolId;
         public string Version;
         public string Project;
         public int Pid;

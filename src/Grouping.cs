@@ -112,6 +112,7 @@ namespace SimTaskWidget
                     if (activeGuis.Contains(gui.Id)) continue;
                     GuiInfo info = new GuiInfo();
                     info.Tool = tool.Label;
+                    info.ToolId = tool.Id;
                     info.Version = ResolveVersion(tool, new ProcNode[] { gui });
                     info.Project = ProjectName(tool, gui);
                     info.Pid = gui.Id;
@@ -143,6 +144,27 @@ namespace SimTaskWidget
             string name = MatchProject(tool.ProjectRe, node.CommandLine);
             if (name == null) name = MatchProject(tool.ProjectAltRe, node.CommandLine);
             return name;
+        }
+
+        internal static string WindowProject(ToolRule tool, ProcNode node)
+        {
+            if (tool == null || node == null || tool.ProjectExtensions == null) return null;
+            try
+            {
+                using (Process process = Process.GetProcessById(node.Id))
+                {
+                    string title = process.MainWindowTitle;
+                    if (String.IsNullOrEmpty(title)) return null;
+                    foreach (string ext in tool.ProjectExtensions)
+                    {
+                        Match match = Regex.Match(title,
+                            @"([^\\/:*?""<>|\r\n]+" + Regex.Escape(ext) + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                        if (match.Success) return match.Groups[1].Value.Trim();
+                    }
+                }
+            }
+            catch (Exception) { }
+            return null;
         }
 
         private static string MatchProject(Regex regex, string commandLine)
