@@ -37,7 +37,7 @@ namespace SimTaskWidget
             }
         }
 
-        public static string Write(RuleSet rules, Config config, int seconds)
+        public static string Write(RuleSet rules, Config config, int seconds, Snapshot current = null)
         {
             if (seconds < 0) seconds = 0;
             StringBuilder text = new StringBuilder();
@@ -50,6 +50,7 @@ namespace SimTaskWidget
             AppendRules(text, rules);
             AppendQueue(text, config);
             AppendComsolLogs(text);
+            AppendSnapshot(text, current);
 
             text.AppendLine("== 进程采样（" + seconds + " 秒）==");
             text.AppendLine("说明：请让 CST / HFSS / FEKO / COMSOL 处于求解状态时运行本诊断；下面记录运行期间新出现的进程。");
@@ -99,8 +100,13 @@ namespace SimTaskWidget
                 GroupResult groups = Grouping.Build(nodes, rules, Collector.NowMs);
                 foreach (SessionInfo session in groups.Sessions)
                 {
-                    string line = "会话 " + session.Tool + " " + session.Version + " 组 PID " + session.LeaderPid +
-                                  " 引擎 " + session.EnginePid + " 工作进程 " + String.Join(",", ToStrings(session.Workers)) +
+                    string line = "会话 " + session.Tool + " " + session.Version +
+                                  " key=" + session.Key +
+                                  " GUI PID " + session.GuiPid +
+                                  " 组 PID " + session.LeaderPid +
+                                  " 引擎 " + session.EnginePid +
+                                  " 工作进程 " + String.Join(",", ToStrings(session.Workers)) +
+                                  " 开始 " + TimeText(session.StartedMs) +
                                   " 工程 " + (session.Project ?? "（未识别）");
                     if (printedGroups.Add(line))
                     {
@@ -110,6 +116,8 @@ namespace SimTaskWidget
                 if (Environment.TickCount >= deadline) break;
                 Thread.Sleep(2000);
             } while (seconds > 0);
+
+            if (current == null) AppendComputedState(text, rules, config, firstSample);
 
             text.AppendLine();
             text.AppendLine("== 首帧全部进程（pid / ppid / 名称）==");
@@ -304,6 +312,110 @@ namespace SimTaskWidget
             }
             catch (Exception ex) { text.AppendLine("读取失败：" + ex.Message); }
             text.AppendLine();
+        }
+
+        private static void AppendSnapshot(StringBuilder text, Snapshot snapshot)
+        {
+            text.AppendLine("== 当前悬浮窗状态 ==");
+            if (snapshot == null)
+            {
+                text.AppendLine("（来自 --inspect 命令行，没有运行实例快照；托盘菜单“生成采集诊断”会带上实际 UI 行）");
+                text.AppendLine();
+                return;
+            }
+            text.AppendLine("采样时间：" + TimeText(snapshot.AtMs) +
+                            "，Ok=" + snapshot.Ok +
+                            "，求解=" + snapshot.Running +
+                            "，计算=" + snapshot.Cpu +
+                            "，排队=" + snapshot.Queued +
+                            "，行数=" + snapshot.Rows.Count +
+                            "，空闲GUI=" + snapshot.IdleGuis.Count);
+            if (!String.IsNullOrEmpty(snapshot.Error)) text.AppendLine("采集错误：" + snapshot.Error);
+            foreach (TaskRow row in snapshot.Rows)
+            {
+                text.AppendLine("[行] " + (row.Status ?? "") +
+                                " | key=" + (row.Key ?? "") +
+                                " | " + (row.Tool ?? "") + " " + (row.Version ?? "") +
+                                " | title=" + Dash(row.Title) +
+                                " | project=" + Dash(row.Project) +
+                                " | group=" + Dash(row.GroupText) +
+                                " | gui=" + row.GuiPid +
+                                " | pids=" + String.Join(",", ToStrings(row.Pids)) +
+                                " | source=" + (row.Source ?? "") +
+                                " | stale=" + row.Stale +
+                                (row.Percent >= 0 ? " | " + row.Percent + "%" : ""));
+            }
+            foreach (GuiInfo gui in snapshot.IdleGuis)
+            {
+                text.AppendLine("[空闲] " + (gui.Tool ?? "") + " " + (gui.Version ?? "") +
+                                " | project=" + Dash(gui.Project) +
+                                " | gui=" + gui.Pid +
+                                " | 已开=" + TimeText(gui.StartedMs) +
+                                " | 闲置起点=" + TimeText(gui.IdleSinceMs));
+            }
+            AppendRowHints(text, snapshot.Rows);
+            text.AppendLine();
+        }
+
+        private static void AppendComputedState(StringBuilder text, RuleSet rules, Config config, List<ProcNode> nodes)
+        {
+            if (nodes == null || nodes.Count == 0) return;
+            try
+            {
+                QueueReadResult queue = QueueSource.Read(config.ReportsDirectory);
+                Snapshot snapshot = Collector.Compose(nodes, null, rules, queue, Collector.NowMs, null);
+                text.AppendLine("== 诊断计算行（根据本次进程树）==");
+                foreach (TaskRow row in snapshot.Rows)
+                    text.AppendLine("[行] " + (row.Status ?? "") + " | " + (row.Tool ?? "") + " " + (row.Version ?? "") +
+                                    " | title=" + Dash(row.Title) + " | project=" + Dash(row.Project) +
+                                    " | group=" + Dash(row.GroupText) + " | gui=" + row.GuiPid +
+                                    " | pids=" + String.Join(",", ToStrings(row.Pids)) +
+                                    " | source=" + (row.Source ?? "") + " | stale=" + row.Stale);
+                foreach (GuiInfo gui in snapshot.IdleGuis)
+                    text.AppendLine("[空闲] " + (gui.Tool ?? "") + " " + (gui.Version ?? "") +
+                                    " | project=" + Dash(gui.Project) + " | gui=" + gui.Pid +
+                                    " | 已开=" + TimeText(gui.StartedMs) + " | 闲置起点=" + TimeText(gui.IdleSinceMs));
+                AppendRowHints(text, snapshot.Rows);
+                text.AppendLine();
+            }
+            catch (Exception ex)
+            {
+                text.AppendLine("诊断计算行失败：" + ex.Message);
+                text.AppendLine();
+            }
+        }
+
+        private static void AppendRowHints(StringBuilder text, List<TaskRow> rows)
+        {
+            Dictionary<int, int> byGui = new Dictionary<int, int>();
+            int blank = 0;
+            foreach (TaskRow row in rows)
+            {
+                if (row.GuiPid != 0)
+                {
+                    int count;
+                    byGui.TryGetValue(row.GuiPid, out count);
+                    byGui[row.GuiPid] = count + 1;
+                }
+                if (String.IsNullOrEmpty(row.Project)) blank++;
+            }
+            foreach (KeyValuePair<int, int> pair in byGui)
+                if (pair.Value > 1)
+                    text.AppendLine("[提示] GUI PID " + pair.Key + " 同时对应 " + pair.Value + " 行（检查是否重复计数）");
+            if (blank > 0)
+                text.AppendLine("[提示] 有 " + blank + " 行工程名为空（project=（空）），看同段的 title/group/pids/命令行");
+        }
+
+        private static string Dash(string value)
+        {
+            return String.IsNullOrEmpty(value) ? "（空）" : value;
+        }
+
+        private static string TimeText(long ms)
+        {
+            if (ms <= 0) return "?";
+            return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                .AddMilliseconds(ms).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
         }
 
         private static string FormatNode(ProcNode node)

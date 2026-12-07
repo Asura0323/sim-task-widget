@@ -83,6 +83,7 @@ namespace SimTaskWidget
                         row.GroupText = "求解日志 PID " + pid;
                         row.Percent = percent;
                         row.Source = "log";
+                        row.GuiPid = pid;
                         row.Pids.Add(pid);
                         rows.Add(row);
                     }

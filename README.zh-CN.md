@@ -117,12 +117,12 @@ COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没�
 
 ## 诊断
 
-- 托盘菜单“生成采集诊断…”：采样 8 秒，写 `diagnostics\inspect-*.txt`。
-- `SimTaskWidget.exe --inspect 30`（或 `collect-diagnose.cmd`）：采样 30 秒。
+- 托盘菜单“生成采集诊断…”：采样 8 秒，写 `diagnostics\inspect-*.txt`；会带上**当前运行实例**的行和空闲 GUI，能直接看到重复行（`[提示] GUI PID ...`）和空工程名（`project=（空）`）。
+- `SimTaskWidget.exe --inspect 30`（或 `collect-diagnose.cmd`）：独立进程采样，含进程树、规则、分组和“诊断计算行”；看不到运行中悬浮窗的内存状态。
 - `--check`：打印一次识别结果，不显示窗口。
 - `--demo`：假数据演示界面。
 
-诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair/COMSOL 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组、回报目录清单，以及主机名/用户名/IP。不含工程文件内容、求解结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
+诊断内容：系统/运行时/DPI/RDP、已装 CST/FEKO/Ansys/Altair/COMSOL 注册表项、当前规则、进程快照（含命令行与文件版本）、发现的求解组（含 GUI PID/组 key）、当前行/空闲 GUI、回报目录清单，以及主机名/用户名/IP。不含工程文件内容、求解结果或口令。详见 [docs/collect-diagnostics.md](docs/collect-diagnostics.md)。
 
 ## 构建
 

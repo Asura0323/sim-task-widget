@@ -317,6 +317,7 @@ namespace SimTaskWidget
                 row.LastSeenMs = nowMs;
                 row.GroupText = "CPU 计算 · PID " + pid;
                 row.Source = "cpu";
+                row.GuiPid = pid;
                 row.Pids.Add(pid);
                 rows.Add(row);
                 for (int i = idle.Count - 1; i >= 0; i--)
@@ -389,6 +390,7 @@ namespace SimTaskWidget
             row.Version = session.Version;
             row.Project = session.Project;
             row.Source = "auto";
+            row.GuiPid = session.GuiPid;
             row.Status = "求解中";
             row.StatusKey = "running";
             row.StartedMs = session.StartedMs;

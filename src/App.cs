@@ -220,7 +220,7 @@ namespace SimTaskWidget
             {
                 string path = null;
                 string error = null;
-                try { path = Diagnose.Write(_rules, _config, 8); }
+                try { path = Diagnose.Write(_rules, _config, 8, _collector.Latest); }
                 catch (Exception ex) { error = ex.Message; }
 
                 try

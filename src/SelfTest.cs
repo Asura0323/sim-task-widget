@@ -26,6 +26,7 @@ namespace SimTaskWidget
                 CandidateSelection(log);
                 CpuCountTest(log);
                 IdleActivityTest(log);
+                DiagnosticSnapshot(log);
                 WorkerPatternRule(log);
                 ShippedRules(log);
                 VersionMapping(log);
@@ -342,6 +343,48 @@ namespace SimTaskWidget
             Expect(stopped.IdleGuis[0].IdleSinceMs == t1,
                 "空闲计时应从最后一次求解活动开始，实际 " + stopped.IdleGuis[0].IdleSinceMs);
             log.WriteLine("PASS 空闲计时：任务结束后从最后一次活动起算");
+        }
+
+        private static void DiagnosticSnapshot(TextWriter log)
+        {
+            string reports = Path.Combine(Path.GetTempPath(), "simwidget-diag-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(reports);
+            string path = null;
+            try
+            {
+                RuleSet rules = RuleSet.Defaults();
+                Config config = new Config();
+                config.ReportsDirectory = reports;
+                Snapshot snapshot = new Snapshot();
+                snapshot.AtMs = _now;
+                snapshot.Running = 2;
+                for (int i = 0; i < 2; i++)
+                {
+                    TaskRow row = new TaskRow();
+                    row.Key = "dup:" + i;
+                    row.Tool = "HFSS";
+                    row.Version = "2022 R1";
+                    row.Title = "重复行";
+                    row.Project = "";
+                    row.GroupText = "组 PID 42";
+                    row.Status = "求解中";
+                    row.StatusKey = "running";
+                    row.Source = "auto";
+                    row.GuiPid = 42;
+                    row.Pids.Add(42);
+                    snapshot.Rows.Add(row);
+                }
+                path = Diagnose.Write(rules, config, 0, snapshot);
+                string text = File.ReadAllText(path);
+                Expect(text.Contains("project=（空）"), "诊断应标出空工程名");
+                Expect(text.Contains("[提示] GUI PID 42 同时对应 2 行"), "诊断应提示同一 GUI 多行");
+                log.WriteLine("PASS 诊断：运行快照、空工程名、重复 GUI 提示");
+            }
+            finally
+            {
+                if (!String.IsNullOrEmpty(path)) { try { File.Delete(path); } catch (Exception) { } }
+                try { Directory.Delete(reports, true); } catch (Exception) { }
+            }
         }
 
         private static void WorkerPatternRule(TextWriter log)

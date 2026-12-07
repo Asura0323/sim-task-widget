@@ -51,7 +51,8 @@ namespace SimTaskWidget
         public int Total = -1;
         public int Percent = -1;
         public string Unit;
-        public string Source;       // auto | report | both
+        public string Source;       // auto | report | both | cpu | log
+        public int GuiPid;
         public List<int> Pids = new List<int>();
         public bool Stale;
     }
