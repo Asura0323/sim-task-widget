@@ -305,7 +305,8 @@ namespace SimTaskWidget.UI
 
         private void DrawIdleRow(Graphics g, GuiInfo gui, int y, int rowH, int rightPad)
         {
-            double hours = gui.StartedMs > 0 ? (_now - gui.StartedMs) / 3600000.0 : 0;
+            long since = gui.IdleSinceMs > 0 ? gui.IdleSinceMs : gui.StartedMs;
+            double hours = since > 0 ? (_now - since) / 3600000.0 : 0;
             bool warn = _idleWarnHours > 0 && hours >= _idleWarnHours;
             bool hot = _idleHotHours > 0 && hours >= _idleHotHours;
             Color stateColor = hot ? HotRed : (warn ? WarnOrange : TextDim);
@@ -340,7 +341,8 @@ namespace SimTaskWidget.UI
             }
 
             string sub = "GUI PID " + gui.Pid +
-                (gui.StartedMs > 0 ? " · 已开 " + Uptime(gui.StartedMs) : " · 开启时间未知");
+                (gui.StartedMs > 0 ? " · 已开 " + Uptime(gui.StartedMs) : " · 开启时间未知") +
+                (since > gui.StartedMs + 60000 ? " · 闲置 " + Uptime(since) : "");
             Rectangle line2 = new Rectangle(left, y + (int)(23 * _scale), Math.Max(20, textWidth), (int)(18 * _scale));
             TextRenderer.DrawText(g, sub, _fontSub, line2, warn ? stateColor : TextDim,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |

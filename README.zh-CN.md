@@ -22,7 +22,7 @@ Slurm / PBS / LSF 只知道它们自己提交的作业；厂商队列工具（An
 
 - 紧凑态“求解 N · 计算 C · 排队 M · 空闲 K”，单击展开。
 - 展开后显示：软件、版本、工程名或组 PID、状态、运行时长、最近采样、进度。
-- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID 和“已开 X 天 Y 小时”；超过 8 小时变橙、超过 24 小时变红（`idleWarnHours` / `idleHotHours`）。
+- 未求解的 GUI **每个进程一行**，显示工程名、GUI PID、“已开 X 天 Y 小时”和“闲置 X”；闲置从最后一次求解活动算起，**闲置 2 天变橙、7 天变红**（`idleWarnHours` / `idleHotHours`）。刚跑完的长任务不会立刻标红。
 - 拖动、置顶开关、托盘恢复、滚动、DPI 缩放、RDP 会话事件重申置顶。
 - 只读：Toolhelp 进程快照，WMI 仅补候选命令行；不干预求解器。
 - 任务回报可选：排队、进度、结果、过期提示、完成保留期。
@@ -54,7 +54,7 @@ reports\                              可选的任务回报目录（在 exe 旁�
 
 exe 目录不可写时，回报目录退到 `%LOCALAPPDATA%\SimTaskWidget\reports`；需要换目录可设环境变量 `SIMTASKWIDGET_REPORTS`。
 
-空闲 GUI 提醒阈值在 `config.xml`：`idleWarnHours`（默认 8）、`idleHotHours`（默认 24），设为 0 可关闭对应级别。
+空闲 GUI 提醒阈值在 `config.xml`：`idleWarnHours`（默认 48，即 2 天）、`idleHotHours`（默认 168，即 7 天），设为 0 可关闭对应级别。
 
 ## 识别规则
 
@@ -72,7 +72,7 @@ COMSOL Desktop 的 GUI 求解可能就在 `comsol.exe` 同一个进程里，没�
 - 同一 MPI 作业的多个 worker 归一条；串行求解每个 worker 一条。
 - 同名工程并发按“启动器 PID + 启动时间”分别保留。
 - 一组结束不影响另一组。
-- 只开界面：每个 GUI 一行，显示工程、PID、已开时长；正在求解的 GUI 由任务行代表，不重复。
+- 只开界面：每个 GUI 一行，显示工程、PID、已开时长和闲置时长；正在求解的 GUI 由任务行代表，不重复。
 - 采样失败：保留上一帧任务，头部显示“采集异常”。
 
 > 跨用户/跨会话的进程可能读不到命令行和路径；此时仍按进程树分组，显示组 PID 和“版本未知”，不会漏掉任务。

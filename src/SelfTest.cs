@@ -25,6 +25,7 @@ namespace SimTaskWidget
                 ComsolCpuTest(log);
                 CandidateSelection(log);
                 CpuCountTest(log);
+                IdleActivityTest(log);
                 WorkerPatternRule(log);
                 ShippedRules(log);
                 VersionMapping(log);
@@ -320,6 +321,27 @@ namespace SimTaskWidget
             Expect(snapshot.Cpu == 1, "COMSOL CPU 行应单独计入“计算”");
             Expect(snapshot.Running == 0, "COMSOL CPU 行不应计入“求解”");
             log.WriteLine("PASS 计数口径：计算中单独计数，不计入求解");
+        }
+
+        private static void IdleActivityTest(TextWriter log)
+        {
+            RuleSet rules = RuleSet.Defaults();
+            List<ProcNode> active = new List<ProcNode>();
+            active.Add(P(10, 1, "ansysedt.exe", 900, @"C:\Program Files\AnsysEM\v221\Win64\ansysedt.exe", null));
+            active.Add(P(20, 10, "hf3d.exe", 1000, @"C:\Program Files\AnsysEM\v221\Win64\hf3d.exe", null));
+            Dictionary<int, long> activity = new Dictionary<int, long>();
+            long t1 = 1800000000000L;
+            Snapshot running = Collector.Compose(active, null, rules, null, t1, null, null, activity);
+            Expect(running.IdleGuis.Count == 0, "求解中的 GUI 不应出现在空闲列表");
+
+            List<ProcNode> idle = new List<ProcNode>();
+            idle.Add(active[0]);
+            long t2 = t1 + 3600000L;
+            Snapshot stopped = Collector.Compose(idle, null, rules, null, t2, null, null, activity);
+            Expect(stopped.IdleGuis.Count == 1, "求解结束后应回到空闲 GUI");
+            Expect(stopped.IdleGuis[0].IdleSinceMs == t1,
+                "空闲计时应从最后一次求解活动开始，实际 " + stopped.IdleGuis[0].IdleSinceMs);
+            log.WriteLine("PASS 空闲计时：任务结束后从最后一次活动起算");
         }
 
         private static void WorkerPatternRule(TextWriter log)

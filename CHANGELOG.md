@@ -7,7 +7,7 @@
 - Fix CST GUI attribution: `modeler_AMD64.exe` is a helper, not a top-level GUI; solver groups now point at the Design Environment.
 - Fall back to the GUI project name when an HFSS worker command line only contains a temporary `.pjt` path.
 - Update field coverage with CST 2024, HFSS 2022 R1 solver, and FEKO 2021.1 multi-worker evidence.
-- Header now includes idle GUI count (`求解 · 排队 · 空闲`); long-idle GUIs turn orange after 8 h and red after 24 h (configurable).
+- Header now includes idle GUI count (`求解 · 计算 · 排队 · 空闲`); idle GUIs are measured from the last solve activity and turn orange after 2 days and red after 7 days (configurable).
 - Adaptive sampling: 3.5 s while tasks run, 5 s when idle, 7 s above 95% CPU (configurable).
 - Cap the expanded window to the screen working area; long task lists scroll.
 - Code-review fixes: dedupe candidate PIDs and keep small-worker command lines; stop treating `comsol.exe -np N` as a solve; debounce the CPU row and count it as “计算” instead of “求解”; expire zombie reports; validate COMSOL log PIDs; keep `workerPatterns`-only tools; clean the dist doc set; add COMSOL to diagnostics; support negative window coordinates; run the tray diagnostic off the UI thread.

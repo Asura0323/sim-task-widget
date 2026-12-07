@@ -116,6 +116,7 @@ namespace SimTaskWidget
                     info.Project = ProjectName(tool, gui);
                     info.Pid = gui.Id;
                     info.StartedMs = gui.BornMs;
+                    info.IdleSinceMs = info.StartedMs;
                     result.IdleGuis.Add(info);
                 }
             }

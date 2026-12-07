@@ -63,6 +63,7 @@ namespace SimTaskWidget
         public string Project;
         public int Pid;
         public long StartedMs;
+        public long IdleSinceMs;
     }
 
     internal sealed class Snapshot

@@ -26,6 +26,7 @@ namespace SimTaskWidget
         private long _cmdBlockedUntil;
         private readonly Dictionary<int, CmdCache> _cmdCache = new Dictionary<int, CmdCache>();
         private readonly ComsolCpuTracker _comsolCpu = new ComsolCpuTracker();
+        private readonly Dictionary<int, long> _lastGuiActive = new Dictionary<int, long>();
 
         private sealed class CmdCache
         {
@@ -181,7 +182,7 @@ namespace SimTaskWidget
                     Snapshot previous;
                     lock (_gate) { previous = _latest; }
                     List<ComsolCpuHit> cpuHits = UpdateComsolCpu(nodes, started);
-                    Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits);
+                    Snapshot snapshot = Compose(nodes, scanError, _rules, queue, started, previous, cpuHits, _lastGuiActive);
                     snapshot.Seq = Interlocked.Increment(ref _seq);
                     lock (_gate) { _latest = snapshot; }
 
@@ -222,7 +223,8 @@ namespace SimTaskWidget
         /// </summary>
         internal static Snapshot Compose(IList<ProcNode> nodes, string scanError, RuleSet rules,
                                          QueueReadResult queue, long nowMs, Snapshot previous,
-                                         IList<ComsolCpuHit> comsolCpuHits = null)
+                                         IList<ComsolCpuHit> comsolCpuHits = null,
+                                         IDictionary<int, long> guiActivity = null)
         {
             Snapshot snapshot = new Snapshot();
             snapshot.AtMs = nowMs;
@@ -242,6 +244,7 @@ namespace SimTaskWidget
                 if (queue != null) MergeReports(rows, sessions, queue.Reports, rules, nowMs);
                 AddComsolLogs(rows, sessions, snapshot.IdleGuis, nodes, rules, nowMs);
                 AddComsolCpuRows(rows, sessions, snapshot.IdleGuis, comsolCpuHits, rules, nowMs);
+                ApplyGuiActivity(snapshot, sessions, rows, guiActivity, nowMs);
                 snapshot.Ok = true;
                 snapshot.LastOkAtMs = nowMs;
             }
@@ -318,6 +321,27 @@ namespace SimTaskWidget
                 rows.Add(row);
                 for (int i = idle.Count - 1; i >= 0; i--)
                     if (idle[i].Pid == pid) idle.RemoveAt(i);
+            }
+        }
+
+        private static void ApplyGuiActivity(Snapshot snapshot, List<SessionInfo> sessions,
+                                             List<TaskRow> rows, IDictionary<int, long> activity, long nowMs)
+        {
+            if (activity == null) return;
+            foreach (SessionInfo session in sessions)
+                if (session.GuiPid != 0) activity[session.GuiPid] = nowMs;
+            foreach (TaskRow row in rows)
+            {
+                if (row.Pids.Count == 0) continue;
+                if (row.Source == "cpu" || row.Source == "log") activity[row.Pids[0]] = nowMs;
+            }
+            foreach (GuiInfo gui in snapshot.IdleGuis)
+            {
+                long last;
+                if (activity.TryGetValue(gui.Pid, out last) && last > 0 && last <= nowMs && last >= gui.StartedMs)
+                    gui.IdleSinceMs = last;
+                else
+                    gui.IdleSinceMs = gui.StartedMs;
             }
         }
 
