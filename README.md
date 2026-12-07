@@ -82,7 +82,8 @@ Grouping rules:
 - One MPI job = one row (nearest `mpiexec`/`mpirun` + its creation time). A serial solve = the worker itself.
 - Same project name in two concurrent launches stays two rows (leader PID + creation time).
 - When one group exits, the other keeps updating.
-- GUI only, no solver: one row **per GUI process** with project, GUI PID, uptime and "无求解" (no solve). The GUI that owns an active solve is represented by the task row and not repeated. Idle time is measured from the last solve activity: orange ≥ 2 days, red ≥ 7 days by default.
+- One MPI job → one row; a single GUI can legitimately own multiple groups (for example three parallel HFSS runs in one Desktop), and those stay as separate rows.
+- GUI only, no solver: one row **per GUI process** with project, GUI PID, uptime and "无求解" (no solve). The GUI that owns an active solve is represented by the task row and not repeated. Idle time is measured from the last solve activity: orange ≥ 2 days, red ≥ 7 days by default. An old GUI with no project and no window is intentionally kept visible as a reminder that the software did not exit cleanly.
 - If process sampling fails, the last rows stay visible and the header shows a sampling error.
 
 > Command lines and executable paths of processes owned by another user may be unavailable. Those rows still appear with the group PID and an unknown version.
