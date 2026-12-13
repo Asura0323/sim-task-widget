@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-13
 
 - Add COMSOL adapter: `comsolbatch.exe` / `comsolclusterbatch.exe` workers, `comsol.exe` GUI, and command-line classification for GUI-side solves.
 - Detect COMSOL GUI solves that stay inside `comsol.exe` via `%USERPROFILE%\.comsol\v*\sessions\solverlog_*.log` (mtime + `Current Progress`), with a conservative sustained-CPU fallback when logs are disabled. Field check on 31: CPU fallback showed the solve as “计算中”; no solver log was produced.

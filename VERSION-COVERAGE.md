@@ -90,15 +90,14 @@ COMSOL writes solver logs under `%USERPROFILE%\.comsol\v<version>\sessions\solve
 | Task report parsing, stale, retention, de-duplication | Regression |
 | Report `run.pid` merge | Regression + real WMI + report |
 | Drag / topmost / tray / scroll / DPI | Local 125% DPI interaction test |
-| Offline / RDP reconnect | Not yet verified on the target servers |
+| Offline / RDP reconnect | Verified on 31: no external network, RDP disconnect/reconnect |
 
 ## Still pending
 
 1. **COMSOL batch/MPI** — GUI in-process solve is verified on 31; still need `comsolbatch -np` / `mpiexec -n N comsolclusterbatch` process trees.
 2. **Other CST versions** — 2018–2022/2025 solver process names; rule family is likely sufficient, but no live evidence.
 3. **Other HFSS versions** — 2020/2021/2023/2024 solver runs.
-4. **Offline run and RDP reconnect** on the target servers.
-5. **Same-project concurrency in the field** — covered synthetically; no deliberate stress test on production machines.
+4. **Same-project concurrency in the field** — covered synthetically; no deliberate stress test on production machines.
 
 ## Extending coverage
 
